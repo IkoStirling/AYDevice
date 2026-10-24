@@ -1186,3 +1186,10 @@ time. Invalid or stale inputs return no frame; no transport state or judgement
 rule is inferred. The host clears/re-anchors on pause, seek, loop or rate
 change. Backend hardware presentation timestamps and one-way latency
 measurement remain outside the current contract.
+
+Manual `InputMediaCalibration` stores only the last 31 bounded tap residuals
+against known source-frame beats. It needs five samples, uses a median offset
+to resist stray taps, and reports median absolute deviation for host quality
+gating. The corrected-frame operation checks integer overflow. This is a
+combined human/route timing estimate; it neither infers one-way device latency
+nor changes InputMediaClock anchors.

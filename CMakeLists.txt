@@ -26,6 +26,7 @@ set(HEADERS
     include/AYDevice/InputTypes.h
     include/AYDevice/DeviceInputEvent.h
     include/AYDevice/InputMediaClock.h
+    include/AYDevice/InputMediaCalibration.h
     include/AYDevice/InputDevice.h
     include/AYDevice/KeyboardDevice.h
     include/AYDevice/MouseDevice.h

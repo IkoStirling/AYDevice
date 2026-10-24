@@ -210,5 +210,12 @@ the same steady clock, its effective source-frame rate, and estimated output
 latency. `frameAt(event.timestampNs, inputLatencyNs)` estimates the audible
 source frame when the physical input occurred. It rejects stale extrapolation
 and invalid anchors. Re-anchor after transport or rate changes; games supply
-their own notes, judgement windows and calibration values. The core does not
+their own notes, judgement windows and calibration acceptance. The core does not
 depend on AYAudio, so any playback backend can supply the cursor observation.
+
+`InputMediaCalibration` accepts manual taps paired with known beat source frames.
+After five samples it reports a rolling median offset and median absolute
+deviation over at most 31 samples; `correctedFrame` subtracts the offset from
+later mapped input frames. A game accepts or rejects calibration quality and
+provides the metronome/UI. The estimate includes player response bias and is
+not a measurement of individual hardware input or output delay.
