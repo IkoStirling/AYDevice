@@ -76,6 +76,8 @@ public:
     // coalesced. The frame-local history is useful for tests/recording.
     DeviceInputListenerId addInputListener(DeviceInputEventCallback callback);
     void removeInputListener(DeviceInputListenerId id);
+    /// Ordered decoded events for the current poll, with steady-clock
+    /// timestampNs retained from platform decode or synthetic dispatch.
     const std::vector<DeviceInputEvent>& inputEvents() const { return _inputEvents; }
 
     // Convenience action/axis queries (forward to the mapping).

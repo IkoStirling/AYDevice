@@ -1740,7 +1740,9 @@ bool WindowManager::isTopLevelMaximized(void* handle) const
 void WindowManager::emitInputEvent(const DeviceInputEvent& event)
 {
     if (_impl && _impl->onInputEvent) {
-        _impl->onInputEvent(event);
+        DeviceInputEvent stamped = event;
+        if (!stamped.timestampNs) stamped.timestampNs = inputMonotonicTimeNs();
+        _impl->onInputEvent(stamped);
     }
 }
 

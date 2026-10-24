@@ -189,7 +189,9 @@ void DeviceManager::removeInputListener(DeviceInputListenerId id)
 
 void DeviceManager::dispatchInputEvent(const DeviceInputEvent& event)
 {
-    _inputEvents.push_back(event);
+    DeviceInputEvent stamped = event;
+    if (!stamped.timestampNs) stamped.timestampNs = inputMonotonicTimeNs();
+    _inputEvents.push_back(stamped);
 
     // A listener may disconnect itself while handling an event. Invoke a
     // snapshot so iterator invalidation cannot corrupt the dispatch walk.
@@ -201,7 +203,7 @@ void DeviceManager::dispatchInputEvent(const DeviceInputEvent& event)
         }
     }
     for (const DeviceInputEventCallback& callback : listeners) {
-        callback(event);
+        callback(stamped);
     }
 }
 

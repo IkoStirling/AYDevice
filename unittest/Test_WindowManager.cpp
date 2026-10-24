@@ -138,7 +138,9 @@ TEST_CASE(test_device_manager_emits_ordered_platform_neutral_input) {
     ::ClientToScreen(hwnd, &wheelPoint);
     ::PostMessageW(hwnd, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA),
                    MAKELPARAM(wheelPoint.x, wheelPoint.y));
+    const auto beforePollNs = inputMonotonicTimeNs();
     devices.pollEvents();
+    const auto afterPollNs = inputMonotonicTimeNs();
 
     int moveCount = 0;
     int buttonCount = 0;
@@ -174,6 +176,11 @@ TEST_CASE(test_device_manager_emits_ordered_platform_neutral_input) {
     CHECK_INT_EQ(textCount, 1);
     CHECK_INT_EQ(wheelCount, 1);
     CHECK_INT_EQ(received.size(), devices.inputEvents().size());
+    for (size_t i = 0; i < received.size(); ++i) {
+        CHECK(received[i].timestampNs >= beforePollNs);
+        CHECK(received[i].timestampNs <= afterPollNs);
+        CHECK_INT_EQ(received[i].timestampNs, devices.inputEvents()[i].timestampNs);
+    }
 
     const size_t receivedBeforeDisconnect = received.size();
     devices.removeInputListener(listener);

@@ -196,3 +196,19 @@ use the smaller `AYDevice_Core_Test`; SDL2 builds additionally provide
 InputMapping::debugSnapshot is an owner-thread owned view of sorted bindings, Action held/pressed/released and Axis values for frame and fixed-tick scopes. It reports source counts and input simulation tick, caps256 Actions/256 Axes with dropped count, and never polls devices, begins a tick or consumes edges. Editor observation uses the initialized Host DeviceManager.
 
 Regression sources are included. Runtime tests and interactive editor acceptance are deferred for this content task; untested changes remain uncommitted.
+
+## Timestamped input and media frame alignment (2026-10-24)
+
+`DeviceManager::inputEvents()` and input listeners receive each decoded event
+with `timestampNs` on the process steady clock. Wheel events retain their
+decode time through frame-end coalescing. Synthetic events without a timestamp
+are stamped on dispatch. The timestamp measures software decode, so OS queue
+delay and device latency still require calibration.
+
+`InputMediaClock` accepts a recent media source-frame cursor observation on
+the same steady clock, its effective source-frame rate, and estimated output
+latency. `frameAt(event.timestampNs, inputLatencyNs)` estimates the audible
+source frame when the physical input occurred. It rejects stale extrapolation
+and invalid anchors. Re-anchor after transport or rate changes; games supply
+their own notes, judgement windows and calibration values. The core does not
+depend on AYAudio, so any playback backend can supply the cursor observation.
