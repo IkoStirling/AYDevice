@@ -21,11 +21,26 @@ struct XrEyeView {
     /// the runtime adapter converts its native matrix before locate returns.
     std::array<float, 16> projection{};
 };
+enum class XrControllerButton : std::uint32_t {
+    Primary = 1u, Secondary = 2u, Thumbstick = 4u, Menu = 8u
+};
+/// Backend-neutral action values sampled for this frame. Each hand is
+/// independent of its tracking pose; active=false must clear all values so a
+/// disconnected controller cannot replay stale presses. Games assign actions
+/// to these controls and decide whether an interaction requires valid pose.
+struct XrHandControls {
+    bool active = false;
+    float trigger = 0.0f, grip = 0.0f;
+    std::array<float, 2> thumbstick{};
+    std::uint32_t buttons = 0;
+};
 struct XrFrameSnapshot {
     std::uint64_t frameId = 0;
     std::uint64_t predictedDisplayTimeNs = 0;
     XrPose head;
     std::array<XrPose, 2> hands{}; // optional tracking; invalid is allowed.
+    /// Independent left/right action snapshots sampled at predicted display time.
+    std::array<XrHandControls, 2> controls{};
     std::array<XrEyeView, 2> eyes{};
 };
 struct XrWaitResult {
@@ -52,7 +67,7 @@ public:
 enum class XrFrameStatus {
     Submitted, Skipped, WaitFailed, InvalidTiming, BeginFailed,
     LocateFailed, InvalidPose, AcquireFailed, RenderFailed,
-    ReleaseFailed, EndFailed
+    ReleaseFailed, EndFailed, InvalidAction
 };
 
 /// Enforces one XR frame transaction and cleanup after every begun frame.
@@ -88,9 +103,14 @@ public:
             snapshot.predictedDisplayTimeNs != wait.predictedDisplayTimeNs ||
             !valid(snapshot.head) || !valid(snapshot.eyes[0].pose) ||
             !valid(snapshot.eyes[1].pose) ||
+            !validOptional(snapshot.hands[0]) ||
+            !validOptional(snapshot.hands[1]) ||
             !validProjection(snapshot.eyes[0].projection) ||
             !validProjection(snapshot.eyes[1].projection))
             return endEmpty(backend, XrFrameStatus::InvalidPose);
+        if (!validControls(snapshot.controls[0]) ||
+            !validControls(snapshot.controls[1]))
+            return endEmpty(backend, XrFrameStatus::InvalidAction);
         std::array<XrEyeImage, 2> images{};
         if (!backend.acquire(XrEye::Left, images[0]) || !images[0].token)
             return endEmpty(backend, XrFrameStatus::AcquireFailed);
@@ -123,6 +143,24 @@ private:
             length += value * value;
         }
         return length > 0.9f && length < 1.1f;
+    }
+    static bool validOptional(const XrPose& pose) noexcept {
+        return (!pose.positionValid && !pose.orientationValid) || valid(pose);
+    }
+    static bool validControls(const XrHandControls& controls) noexcept {
+        if (controls.buttons & ~0x0fu) return false;
+        if (!controls.active)
+            return controls.buttons == 0 && controls.trigger == 0.0f &&
+                controls.grip == 0.0f && controls.thumbstick[0] == 0.0f &&
+                controls.thumbstick[1] == 0.0f;
+        return std::isfinite(controls.trigger) &&
+            controls.trigger >= 0.0f && controls.trigger <= 1.0f &&
+            std::isfinite(controls.grip) && controls.grip >= 0.0f &&
+            controls.grip <= 1.0f &&
+            std::isfinite(controls.thumbstick[0]) &&
+            controls.thumbstick[0] >= -1.0f && controls.thumbstick[0] <= 1.0f &&
+            std::isfinite(controls.thumbstick[1]) &&
+            controls.thumbstick[1] >= -1.0f && controls.thumbstick[1] <= 1.0f;
     }
     static bool validProjection(const std::array<float, 16>& matrix) noexcept {
         bool nonzero = false;

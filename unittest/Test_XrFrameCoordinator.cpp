@@ -10,6 +10,8 @@ struct MockXrFrameBackend final : IXrFrameBackend {
     XrWaitResult next{1, 100, true};
     std::string fail;
     std::vector<std::string> calls;
+    XrHandControls leftControls{}, rightControls{};
+    bool halfTrackedHand = false;
     bool waitFrame(XrWaitResult& out) noexcept override {
         calls.push_back("wait");
         if (fail == "wait") return false;
@@ -26,6 +28,8 @@ struct MockXrFrameBackend final : IXrFrameBackend {
         out.predictedDisplayTimeNs = predicted;
         const XrPose pose{{0, 1, 0}, {0, 0, 0, 1}, true, true};
         out.head = pose;
+        out.controls = {leftControls, rightControls};
+        if (halfTrackedHand) out.hands[0].positionValid = true;
         for (auto& eye : out.eyes) {
             eye.pose = pose;
             eye.projection[0] = eye.projection[5] =
@@ -110,5 +114,44 @@ TEST_CASE(should_render_false_skips_acquire_and_session_reset_allows_new_ids) {
     runtime.next.shouldRender = true;
     CHECK_INT_EQ(coordinator.run(runtime, [](const auto&, const auto&) { return true; }),
                  XrFrameStatus::Submitted);
+}
+TEST_CASE(hand_actions_are_frame_bound_and_invalid_values_end_without_acquire) {
+    XrFrameCoordinator coordinator;
+    MockXrFrameBackend runtime;
+    runtime.leftControls.active = true;
+    runtime.leftControls.trigger = 0.75f;
+    runtime.leftControls.grip = 0.25f;
+    runtime.leftControls.thumbstick = {-0.5f, 1.0f};
+    runtime.leftControls.buttons =
+        static_cast<std::uint32_t>(XrControllerButton::Primary);
+    CHECK_INT_EQ(coordinator.run(runtime, [&](const auto& frame, const auto&) {
+        CHECK(frame.controls[0].active);
+        CHECK_FLOAT_EQ(frame.controls[0].trigger, 0.75f, 0.0f);
+        CHECK_INT_EQ(frame.controls[0].buttons, 1);
+        CHECK(!frame.controls[1].active);
+        return true;
+    }), XrFrameStatus::Submitted);
+    runtime.next = {2, 200, true};
+    runtime.calls.clear();
+    runtime.leftControls.active = false; // Stale press must be cleared.
+    CHECK_INT_EQ(coordinator.run(runtime, [](const auto&, const auto&) { return true; }),
+                 XrFrameStatus::InvalidAction);
+    CHECK(runtime.calls.back() == "end-empty");
+    CHECK_INT_EQ(runtime.calls.size(), 4);
+    runtime.next = {3, 300, true};
+    runtime.leftControls = {};
+    runtime.leftControls.active = true;
+    runtime.leftControls.thumbstick[0] = 1.1f;
+    CHECK_INT_EQ(coordinator.run(runtime, [](const auto&, const auto&) { return true; }),
+                 XrFrameStatus::InvalidAction);
+}
+TEST_CASE(partially_valid_hand_tracking_is_rejected_before_acquire) {
+    XrFrameCoordinator coordinator;
+    MockXrFrameBackend runtime;
+    runtime.halfTrackedHand = true;
+    CHECK_INT_EQ(coordinator.run(runtime, [](const auto&, const auto&) { return true; }),
+                 XrFrameStatus::InvalidPose);
+    CHECK(runtime.calls.back() == "end-empty");
+    CHECK_INT_EQ(runtime.calls.size(), 4);
 }
 TEST_SUITE_END

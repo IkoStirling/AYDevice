@@ -243,7 +243,10 @@ hold behavior, audio transport and presentation.
 wait/begin/locate/acquire-both/render/release-both/end ordering. It checks
 monotonic frame identity/time, required head/eye poses and projection data,
 skips non-renderable frames, and ends begun frames without stereo submission
-after callback, pose or image failures. Optional hand tracking is carried in
-the same predicted snapshot. Reset the coordinator when replacing an XR
+after callback, pose or image failures. Optional hand tracking is validated
+when present. The snapshot also carries independent left/right trigger, grip,
+thumbstick and button actions; disconnected hands must clear their controls,
+and invalid ranges end the frame without image acquisition. Games map these
+values to their own actions. Reset the coordinator when replacing an XR
 session. `IXrFrameBackend` is a host adapter contract, not an OpenXR runtime:
 native OpenXR loading, graphics binding and headset validation are pending.

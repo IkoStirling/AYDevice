@@ -1222,3 +1222,11 @@ never starts a second render before releasing both acquired eyes; any begun
 frame ends exactly once, with empty submission on failure. This does not
 create an OpenXR instance/session, import swapchain images, bind D3D/Vulkan,
 or claim headset tracking performance.
+
+`XrFrameSnapshot::controls` is a backend-neutral per-hand action sample:
+trigger/grip in [0,1], thumbstick axes in [-1,1], and four defined buttons.
+It is independent of optional tracking pose. An inactive hand must clear all
+values to prevent a disconnected controller from repeating a stale press.
+Active nonfinite/out-of-range values or a half-valid tracking pose reject the
+frame before image acquire and still end the begun frame. Native OpenXR action
+sets, profiles, haptics and input-to-game binding remain host/backend work.
