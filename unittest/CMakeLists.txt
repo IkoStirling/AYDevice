@@ -17,6 +17,7 @@ add_executable(${TEST_NAME}
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
     Test_MediaTargetMatcher.cpp
+    Test_XrFrameCoordinator.cpp
 )
 
 if(AY_DEVICE_USE_SDL2)
@@ -74,6 +75,7 @@ add_executable(AYDevice_Core_Test
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
     Test_MediaTargetMatcher.cpp
+    Test_XrFrameCoordinator.cpp
 )
 target_include_directories(AYDevice_Core_Test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(AYDevice_Core_Test PRIVATE AYDevice AYTest)

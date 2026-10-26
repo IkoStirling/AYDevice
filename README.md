@@ -227,3 +227,14 @@ ties; call it for timestamped inputs before `advance(playheadFrame)` expires
 misses. The matcher is owner-thread state, has a 65,536-target chart cap, and
 must be reloaded after a seek or loop. The game decides scoring, note types,
 hold behavior, audio transport and presentation.
+
+## XR frame contract foundation (2026-10-26)
+
+`XrFrameCoordinator` enforces a runtime-provided predicted frame's
+wait/begin/locate/acquire-both/render/release-both/end ordering. It checks
+monotonic frame identity/time, required head/eye poses and projection data,
+skips non-renderable frames, and ends begun frames without stereo submission
+after callback, pose or image failures. Optional hand tracking is carried in
+the same predicted snapshot. Reset the coordinator when replacing an XR
+session. `IXrFrameBackend` is a host adapter contract, not an OpenXR runtime:
+native OpenXR loading, graphics binding and headset validation are pending.

@@ -1203,3 +1203,15 @@ once. A stale input frame below the last advance watermark is rejected.
 Callers process captured inputs before advancing to the current playhead;
 seeks, loops and chart changes reload the matcher. This layer deliberately
 does not model sustained notes, chart loading, score or actions.
+
+## XR frame transaction boundary (2026-10-26)
+
+The design in §7 remains an unimplemented native OpenXR device path.
+`XrFrameCoordinator` now implements the backend-neutral frame transaction and
+predicted pose handoff ahead of that native adapter. The host backend supplies
+monotonic frame ID/predicted display time, engine-space head/hand/eye poses,
+engine-layout eye projection, and borrowed eye image tokens. The coordinator
+never starts a second render before releasing both acquired eyes; any begun
+frame ends exactly once, with empty submission on failure. This does not
+create an OpenXR instance/session, import swapchain images, bind D3D/Vulkan,
+or claim headset tracking performance.

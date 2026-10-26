@@ -7,6 +7,7 @@
 #include "AYDevice/DeviceInputEvent.h"
 #include "AYDevice/InputMediaClock.h"
 #include "AYDevice/MediaTargetMatcher.h"
+#include "AYDevice/XrFrameCoordinator.h"
 #include "AYDevice/InputDevice.h"
 #include "AYDevice/KeyboardDevice.h"
 #include "AYDevice/MouseDevice.h"
