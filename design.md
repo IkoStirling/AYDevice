@@ -1194,6 +1194,13 @@ gating. The corrected-frame operation checks integer overflow. This is a
 combined human/route timing estimate; it neither infers one-way device latency
 nor changes InputMediaClock anchors.
 
+`MediaCalibrationSession` makes the game-supplied beat chart one bounded round:
+5..31 increasing beats with disjoint matching windows, one accepted tap per
+beat, and an explicit route identity (input/output IDs plus source rate).
+Failed setup preserves the old round; noisy or too few taps cannot produce an
+accepted profile. A profile refuses a changed route or overflowing correction.
+No metronome, UI or persistent profile store is implied.
+
 `MediaTargetMatcher` owns a sorted, bounded chart of discrete target frames.
 Load validates unique IDs and window bounds before replacing state. Consume
 searches the in-window candidates for the same lane and resolves only the

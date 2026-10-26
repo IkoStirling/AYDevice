@@ -17,6 +17,7 @@ add_executable(${TEST_NAME}
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
     Test_MediaTargetMatcher.cpp
+    Test_MediaCalibrationSession.cpp
     Test_XrFrameCoordinator.cpp
 )
 
@@ -75,6 +76,7 @@ add_executable(AYDevice_Core_Test
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
     Test_MediaTargetMatcher.cpp
+    Test_MediaCalibrationSession.cpp
     Test_XrFrameCoordinator.cpp
 )
 target_include_directories(AYDevice_Core_Test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)

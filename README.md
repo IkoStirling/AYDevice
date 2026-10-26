@@ -220,6 +220,15 @@ later mapped input frames. A game accepts or rejects calibration quality and
 provides the metronome/UI. The estimate includes player response bias and is
 not a measurement of individual hardware input or output delay.
 
+`MediaCalibrationSession` supplies the missing reusable round around that
+estimator. The game provides 5..31 known beat frames, nonoverlapping match
+windows, input/output route IDs and effective source rate. Each timestamped
+tap is mapped through `InputMediaClock`, paired to one nearest unused beat,
+and measured once. Only the configured tap count and jitter limit yield a
+route-bound profile; applying it to another device route/rate is rejected.
+Invalid setup leaves the previous round intact, and retry starts a fresh
+round. The game still owns metronome playback, UI and profile persistence.
+
 `MediaTargetMatcher` consumes those corrected source-frame values against a
 game-supplied chart of unique IDs, lanes and frames. `consume` selects the
 nearest unresolved target inside asymmetric early/late windows, with stable
