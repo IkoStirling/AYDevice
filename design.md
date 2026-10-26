@@ -1193,3 +1193,13 @@ to resist stray taps, and reports median absolute deviation for host quality
 gating. The corrected-frame operation checks integer overflow. This is a
 combined human/route timing estimate; it neither infers one-way device latency
 nor changes InputMediaClock anchors.
+
+`MediaTargetMatcher` owns a sorted, bounded chart of discrete target frames.
+Load validates unique IDs and window bounds before replacing state. Consume
+searches the in-window candidates for the same lane and resolves only the
+nearest one, breaking equal-distance ties by earlier frame and ID. Advance is
+monotonic and expires targets strictly after the late edge, emitting each miss
+once. A stale input frame below the last advance watermark is rejected.
+Callers process captured inputs before advancing to the current playhead;
+seeks, loops and chart changes reload the matcher. This layer deliberately
+does not model sustained notes, chart loading, score or actions.

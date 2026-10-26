@@ -16,6 +16,7 @@ add_executable(${TEST_NAME}
     # PR-InputTrace (2026-08-07): raw-input wheel bridge parser.
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
+    Test_MediaTargetMatcher.cpp
 )
 
 if(AY_DEVICE_USE_SDL2)
@@ -72,6 +73,7 @@ add_executable(AYDevice_Core_Test
     Test_WindowManager_TopLevel.cpp
     Test_RawInputBridge.cpp
     Test_InputMediaClock.cpp
+    Test_MediaTargetMatcher.cpp
 )
 target_include_directories(AYDevice_Core_Test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(AYDevice_Core_Test PRIVATE AYDevice AYTest)

@@ -219,3 +219,11 @@ deviation over at most 31 samples; `correctedFrame` subtracts the offset from
 later mapped input frames. A game accepts or rejects calibration quality and
 provides the metronome/UI. The estimate includes player response bias and is
 not a measurement of individual hardware input or output delay.
+
+`MediaTargetMatcher` consumes those corrected source-frame values against a
+game-supplied chart of unique IDs, lanes and frames. `consume` selects the
+nearest unresolved target inside asymmetric early/late windows, with stable
+ties; call it for timestamped inputs before `advance(playheadFrame)` expires
+misses. The matcher is owner-thread state, has a 65,536-target chart cap, and
+must be reloaded after a seek or loop. The game decides scoring, note types,
+hold behavior, audio transport and presentation.
