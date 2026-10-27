@@ -2,6 +2,13 @@
 
 Device subsystem for AY Engine: **window + input** (single module). Input mapping and XR are phased in per [design.md](design.md).
 
+`MediaCalibrationProfiles` keeps up to 64 accepted tap calibration profiles by
+input device, output device and effective source-frame rate. `upsert`, `find`
+and `erase` manage route changes; `encode` / `decode` exchange a versioned,
+checksummed byte blob with game-owned save storage. A failed decode preserves
+the previous collection. The game supplies device IDs, metronome presentation
+and the save location; this does not measure hardware latency.
+
 > **2026-07-11**：**`AYInput` 独立模块已废弃** — 键盘/鼠标/Action 映射均在 AYDevice。GameLoop 只注册 `DeviceSubSystem`。
 
 ## Phase-1 (E3 skeleton)

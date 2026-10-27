@@ -1199,7 +1199,19 @@ nor changes InputMediaClock anchors.
 beat, and an explicit route identity (input/output IDs plus source rate).
 Failed setup preserves the old round; noisy or too few taps cannot produce an
 accepted profile. A profile refuses a changed route or overflowing correction.
-No metronome, UI or persistent profile store is implied.
+No metronome or UI is implied. `MediaCalibrationProfiles` retains up to 64
+accepted profiles keyed by exact input/output IDs and effective source rate.
+Upsert rejects values outside the session's accepted bounds; full capacity
+rejects a new route while allowing replacement. Its owner-thread `encode`
+produces an `AYMC` v1 blob: magic, one-byte version and count, length-prefixed
+device IDs, little-endian IEEE-754 source rate, signed offset bit pattern,
+unsigned jitter, one-byte sample count, then a four-byte little-endian FNV-1a
+checksum. `decode` bounds the input size, validates the complete payload and
+rejects duplicate routes, unknown versions, truncation, trailing bytes and
+checksum errors before replacing the collection. The checksum detects
+accidental corruption, not hostile modification. File naming, atomic disk
+write and game save ownership remain with the host; this blob is not a
+published asset type.
 
 `MediaTargetMatcher` owns a sorted, bounded chart of discrete target frames.
 Load validates unique IDs and window bounds before replacing state. Consume

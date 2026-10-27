@@ -29,6 +29,7 @@ set(HEADERS
     include/AYDevice/InputMediaCalibration.h
     include/AYDevice/MediaTargetMatcher.h
     include/AYDevice/MediaCalibrationSession.h
+    include/AYDevice/MediaCalibrationProfiles.h
     include/AYDevice/XrFrameCoordinator.h
     include/AYDevice/InputDevice.h
     include/AYDevice/KeyboardDevice.h
