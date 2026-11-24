@@ -4,6 +4,7 @@
 #include "AYDevice/InputMapping.h"
 
 #include <charconv>
+#include <cmath>
 
 namespace ayt::device {
 
@@ -30,9 +31,9 @@ std::string_view splitScale(std::string_view token, float& scale)
     float parsed = 1.0f;
     const auto* begin = scaleText.data();
     const auto* end = begin + scaleText.size();
-    if (std::from_chars(begin, end, parsed).ec == std::errc{}) {
-        scale = parsed;
-    }
+    const auto result = std::from_chars(begin, end, parsed);
+    if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(parsed)) return {};
+    scale = parsed;
     return token.substr(0, star);
 }
 
@@ -176,6 +177,7 @@ int InputProfile::applyTo(InputMapping& mapping,
     }
 
     for (const auto& [axis, entry] : _axes) {
+        mapping.clearAxis(axis);
         std::vector<InputMapping::KeyPair> pairs;
 
         for (const std::string& token : entry.tokens) {
@@ -185,6 +187,11 @@ int InputProfile::applyTo(InputMapping& mapping,
                 const std::string_view axisPart =
                     splitScale(view.substr(kPadAxisPrefix.size()), scale);
                 GamepadAxis gamepadAxis;
+                if (axisPart.empty()) {
+                    record(axis, token, "invalid gamepad axis or scale");
+                    ++failed;
+                    continue;
+                }
                 if (gamepadAxisFromName(axisPart, gamepadAxis)) {
                     mapping.bindAxisGamepad(axis, gamepadAxis, scale);
                 } else {
@@ -233,7 +240,7 @@ int InputProfile::applyTo(InputMapping& mapping,
                     failReason = "unknown positive key '" + std::string(posName) + "'";
                 }
             }
-            if (ok) {
+            if (ok && failReason.empty()) {
                 pairs.push_back(pair);
             } else {
                 record(axis, token, failReason);

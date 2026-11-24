@@ -117,6 +117,17 @@ int load(const ayt::config::Config& config, InputProfile& profile)
 void store(const InputProfile& profile, ayt::config::Config& config)
 {
     config.setString(kNameKey, profile.name);
+    // Empty binding lists mask keys from an earlier save or a lower config layer.
+    for (const auto& key : config.getKeysMatching(std::string(kActionPrefix))) {
+        if (key.starts_with(kActionPrefix) && !profile.actionTokens(key.substr(kActionPrefix.size()))) {
+            config.setString(key, "");
+        }
+    }
+    for (const auto& key : config.getKeysMatching(std::string(kAxisPrefix))) {
+        if (key.starts_with(kAxisPrefix) && !profile.axisTokens(key.substr(kAxisPrefix.size()))) {
+            config.setString(key, "");
+        }
+    }
 
     for (const std::string& action : profile.actionNames()) {
         const std::vector<std::string>* tokens = profile.actionTokens(action);
@@ -129,13 +140,10 @@ void store(const InputProfile& profile, ayt::config::Config& config)
         const std::vector<std::string>* tokens = profile.axisTokens(axis);
         if (tokens != nullptr) {
             config.setString(std::string(kAxisPrefix) + axis, joinCsv(*tokens));
-            // L22 (2026-08-26): only write AxesScale when the scale
-            // differs from the default 1.0. The default value is
-            // already implied by omitting the key, so writing it
-            // every save is pure noise in the produced INI/JSON.
             const float scale = profile.axisScale(axis);
-            if (scale != 1.0f) {
-                config.setFloat(std::string(kAxisScalePrefix) + axis, scale);
+            const std::string key = std::string(kAxisScalePrefix) + axis;
+            if (scale != 1.0f || config.has(key)) {
+                config.setFloat(key, scale);
             }
         }
     }

@@ -122,4 +122,21 @@ TEST_CASE(test_profile_default_enumeration) {
     CHECK(profile.axisNames().size() >= 2);
 }
 
+TEST_CASE(reapply_replaces_axis_and_invalid_tokens_are_rejected) {
+    InputProfile profile;
+    profile.setAxis("Look", {"PadAxis:LeftX", "PadAxis:RightX*0.5junk", "NoSuchKey/D"});
+    GamepadDevice pad(0);
+    pad.setConnected(true);
+    InputMapping mapping;
+    mapping.setGamepad(&pad);
+    InputProfile::ApplyFailures failures;
+    CHECK(profile.applyTo(mapping, failures) == 2);
+    failures.clear();
+    CHECK(profile.applyTo(mapping, failures) == 2);
+    CHECK(failures.size() == 2);
+    pad.setAxis(GamepadAxis::LeftX, 0.25f);
+    pad.setAxis(GamepadAxis::RightX, 1.0f);
+    CHECK(mapping.getAxisValue("Look") == 0.25f);
+}
+
 TEST_SUITE_END

@@ -81,4 +81,21 @@ TEST_CASE(test_profile_config_hand_edited_spaces) {
     CHECK((*jump)[1] == "Pad:A");  // trimmed
 }
 
+TEST_CASE(resave_replaces_old_bindings_and_scale) {
+    ayt::config::Config config;
+    InputProfile profile;
+    profile.setAction("Jump", {"Space"});
+    profile.setAxis("Move", {"A/D"}, 0.4f);
+    profile.setAxis("Old", {"S/W"});
+    input_profile_config::store(profile, config);
+    profile.clear();
+    profile.setAxis("Move", {"A/D"});
+    input_profile_config::store(profile, config);
+    InputProfile loaded;
+    CHECK(input_profile_config::load(config, loaded) == 1);
+    CHECK(!loaded.actionTokens("Jump"));
+    CHECK(!loaded.axisTokens("Old"));
+    CHECK(loaded.axisScale("Move") == 1.0f);
+}
+
 TEST_SUITE_END
