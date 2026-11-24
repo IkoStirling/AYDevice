@@ -153,6 +153,8 @@ target_compile_options(AYDeviceSubSystem PRIVATE
     $<$<CXX_COMPILER_ID:GNU,Clang>: -Wall -Wextra -Wpedantic>
 )
 
-add_subdirectory(unittest)
+if(NOT DEFINED BUILD_TESTING OR BUILD_TESTING)
+    add_subdirectory(unittest)
+endif()
 
 message(STATUS "AYDevice v0.1.0 (M1 InputMapping + INT-03 bus bridge + D5 top-level HWND) — see ${CMAKE_CURRENT_SOURCE_DIR}/design.md")
