@@ -317,4 +317,14 @@ TEST_CASE(debug_snapshot_does_not_consume_frame_or_tick_edges) {
     mapping.beginSimulationTick(8);CHECK(!mapping.isTickActionJustPressed("Jump"));
     CHECK(!snapshot.actions.empty() && snapshot.actions[0].tickPressed);
 }
+TEST_CASE(invalid_mouse_buttons_do_not_change_real_button_state) {
+    MouseDevice mouse;
+    mouse.onButtonDown(MouseButton::Count);
+    CHECK_FALSE(mouse.isButtonPressed(MouseButton::Left));
+    mouse.onButtonDown(MouseButton::Left);
+    mouse.onButtonUp(static_cast<MouseButton>(255));
+    CHECK(mouse.isButtonPressed(MouseButton::Left));
+    CHECK_FALSE(mouse.isButtonJustPressed(MouseButton::Count));
+}
+
 TEST_SUITE_END

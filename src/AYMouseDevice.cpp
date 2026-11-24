@@ -8,7 +8,7 @@ int MouseDevice::index(MouseButton button)
 {
     const int i = static_cast<int>(button);
     if (i < 0 || i >= kMouseButtonCount) {
-        return 0;
+        return -1;
     }
     return i;
 }
@@ -38,12 +38,14 @@ void MouseDevice::onRelativeMove(float deltaX, float deltaY)
 
 void MouseDevice::onButtonDown(MouseButton button)
 {
-    _current[index(button)] = true;
+    const int i = index(button);
+    if (i >= 0) _current[i] = true;
 }
 
 void MouseDevice::onButtonUp(MouseButton button)
 {
-    _current[index(button)] = false;
+    const int i = index(button);
+    if (i >= 0) _current[i] = false;
 }
 
 void MouseDevice::onWheel(float delta)
@@ -71,19 +73,20 @@ void MouseDevice::reset()
 
 bool MouseDevice::isButtonPressed(MouseButton button) const
 {
-    return _current[index(button)];
+    const int i = index(button);
+    return i >= 0 && _current[i];
 }
 
 bool MouseDevice::isButtonJustPressed(MouseButton button) const
 {
     const int i = index(button);
-    return _current[i] && !_previous[i];
+    return i >= 0 && _current[i] && !_previous[i];
 }
 
 bool MouseDevice::isButtonJustReleased(MouseButton button) const
 {
     const int i = index(button);
-    return !_current[i] && _previous[i];
+    return i >= 0 && !_current[i] && _previous[i];
 }
 
 } // namespace ayt::device
