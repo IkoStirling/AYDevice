@@ -172,7 +172,8 @@ DeviceInputListenerId DeviceManager::addInputListener(
         return 0;
     }
     const DeviceInputListenerId id = _nextInputListenerId++;
-    _inputListeners.emplace_back(id, std::move(callback));
+    _inputListeners.emplace_back(id,
+        std::make_shared<DeviceInputEventCallback>(std::move(callback)));
     return id;
 }
 
@@ -193,17 +194,17 @@ void DeviceManager::dispatchInputEvent(const DeviceInputEvent& event)
     if (!stamped.timestampNs) stamped.timestampNs = inputMonotonicTimeNs();
     _inputEvents.push_back(stamped);
 
-    // A listener may disconnect itself while handling an event. Invoke a
-    // snapshot so iterator invalidation cannot corrupt the dispatch walk.
-    std::vector<DeviceInputEventCallback> listeners;
+    // Snapshot shared owners so callbacks can disconnect during dispatch.
+    // Invoke the registered callable itself to keep its state across events.
+    std::vector<std::shared_ptr<DeviceInputEventCallback>> listeners;
     listeners.reserve(_inputListeners.size());
     for (const auto& entry : _inputListeners) {
         if (entry.second) {
             listeners.push_back(entry.second);
         }
     }
-    for (const DeviceInputEventCallback& callback : listeners) {
-        callback(stamped);
+    for (const auto& callback : listeners) {
+        (*callback)(stamped);
     }
 }
 

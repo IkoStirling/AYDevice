@@ -57,6 +57,8 @@ public:
     // Parse tokens and push all bindings into a live mapping. Unparseable tokens
     // are recorded in `failures` (cleared first) but do not abort the apply.
     // Returns the number of tokens that failed to parse.
+    /// Replace all sources for each action and axis named in this profile.
+    /// An empty source list clears the named binding. Other mappings remain available.
     int applyTo(InputMapping& mapping) const;          // discards failures
     int applyTo(InputMapping& mapping,
                 ApplyFailures& failures) const;         // records each failure

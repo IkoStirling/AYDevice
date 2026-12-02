@@ -165,6 +165,7 @@ int InputProfile::applyTo(InputMapping& mapping,
             }
         }
 
+        mapping.clearAction(action);
         if (!keys.empty()) {
             mapping.bindAction(action, keys);
         }

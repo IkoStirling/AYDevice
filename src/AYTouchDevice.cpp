@@ -142,6 +142,9 @@ const TouchPoint* TouchDevice::getPrimaryTouch() const
 {
     const TouchPoint* primary = nullptr;
     for (const TouchPoint& point : _points) {
+        if (point.phase == TouchPhase::Ended || point.phase == TouchPhase::Cancelled) {
+            continue;
+        }
         if (primary == nullptr || point.id < primary->id) {
             primary = &point;
         }

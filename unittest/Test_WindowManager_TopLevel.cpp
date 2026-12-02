@@ -291,6 +291,17 @@ TEST_CASE(test_top_level_input_routing) {
         CHECK(wheelY == static_cast<float>(check.y));
     }
 
+    CHECK(SetWindowPos(hw, nullptr, -460, -260, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE));
+    POINT negativeScreenPoint{12, 34};
+    CHECK(ClientToScreen(hw, &negativeScreenPoint));
+    CHECK(negativeScreenPoint.x < 0);
+    CHECK(negativeScreenPoint.y < 0);
+    SendMessage(hw, WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA),
+                MAKELPARAM(negativeScreenPoint.x, negativeScreenPoint.y));
+    CHECK(wheelDelta == 1.0f);
+    CHECK(wheelX == 12.0f);
+    CHECK(wheelY == 34.0f);
+
     // Keyboard — VK_TAB maps to KeyCode::Tab; repeat bit 30 suppressed.
     SendMessage(hw, WM_KEYDOWN, VK_TAB, 0);
     CHECK(tabDown);

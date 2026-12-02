@@ -11,6 +11,7 @@
 #include "AYDevice/DeviceInputEvent.h"
 
 #include <array>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -112,7 +113,7 @@ private:
     InputMapping   _mapping;
 
     DeviceInputListenerId _nextInputListenerId = 1;
-    std::vector<std::pair<DeviceInputListenerId, DeviceInputEventCallback>>
+    std::vector<std::pair<DeviceInputListenerId, std::shared_ptr<DeviceInputEventCallback>>>
         _inputListeners;
     std::vector<DeviceInputEvent> _inputEvents;
     std::vector<DeviceInputEvent> _pendingWheelEvents;

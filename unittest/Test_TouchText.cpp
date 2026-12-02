@@ -63,6 +63,17 @@ TEST_CASE(test_touch_multi_and_primary) {
     const TouchPoint* primary = touch.getPrimaryTouch();
     CHECK(primary != nullptr);
     CHECK(primary->id == 1);
+
+    touch.onTouch(1, 20.0f, 20.0f, TouchPhase::Ended);
+    CHECK(touch.getTouchById(1)->phase == TouchPhase::Ended);
+    CHECK(touch.getPrimaryTouch() != nullptr);
+    CHECK(touch.getPrimaryTouch()->id == 2);
+
+    touch.onTouch(2, 30.0f, 30.0f, TouchPhase::Cancelled);
+    CHECK(touch.getPrimaryTouch() != nullptr);
+    CHECK(touch.getPrimaryTouch()->id == 3);
+    touch.cancelAll();
+    CHECK(touch.getPrimaryTouch() == nullptr);
 }
 
 TEST_CASE(test_touch_index_bounds_safe) {

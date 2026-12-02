@@ -478,8 +478,7 @@ LRESULT CALLBACK TopLevelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     }
     case WM_MOUSEWHEEL: {
         if (cbs.onMouseWheel) {
-            POINT pt{static_cast<LONG>(LOWORD(lParam)),
-                     static_cast<LONG>(HIWORD(lParam))};
+            POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
             ::ScreenToClient(hwnd, &pt);  // lParam is screen coords
             const short raw = static_cast<short>(HIWORD(wParam));
             cbs.onMouseWheel(static_cast<float>(pt.x), static_cast<float>(pt.y),

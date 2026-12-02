@@ -107,6 +107,29 @@ TEST_CASE(test_device_manager_initialize_poll) {
 }
 
 #if defined(_WIN32)
+TEST_CASE(test_device_input_listener_preserves_mutable_state_and_can_remove_itself) {
+    DeviceManager devices;
+    DeviceConfig config{};
+    config.window.hidden = true;
+    CHECK(devices.initialize(config));
+    const HWND hwnd = static_cast<HWND>(devices.window().getWindowHandle());
+    CHECK(hwnd != nullptr);
+    if (hwnd == nullptr) return;
+
+    std::vector<int> observed;
+    DeviceInputListenerId listener = 0;
+    listener = devices.addInputListener([&, calls = 0](const DeviceInputEvent& event) mutable {
+        if (event.type != DeviceInputEventType::Key || event.key != KeyCode::A) return;
+        observed.push_back(++calls);
+        if (calls == 2) devices.removeInputListener(listener);
+    });
+    CHECK(::PostMessageW(hwnd, WM_KEYDOWN, 'A', 0));
+    CHECK(::PostMessageW(hwnd, WM_KEYUP, 'A', 0));
+    CHECK(::PostMessageW(hwnd, WM_KEYDOWN, 'A', 0));
+    devices.pollEvents();
+    CHECK((observed == std::vector<int>{1, 2}));
+}
+
 TEST_CASE(test_device_manager_emits_ordered_platform_neutral_input) {
     DeviceManager devices;
     DeviceConfig config{};

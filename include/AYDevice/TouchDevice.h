@@ -43,7 +43,7 @@ public:
     const TouchPoint* getTouch(int index) const;
     const TouchPoint* getTouchById(int64_t id) const;
 
-    // Primary contact = lowest active id; convenient for single-touch use.
+    /// Lowest active contact ID, or nullptr when all contacts have ended or been cancelled.
     const TouchPoint* getPrimaryTouch() const;
 
 private:

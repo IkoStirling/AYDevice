@@ -63,6 +63,45 @@ TEST_CASE(test_profile_apply_action_multisource) {
     CHECK(mapping.isActionPressed("Jump"));
 }
 
+TEST_CASE(reapply_replaces_all_sources_for_the_named_action) {
+    InputProfile profile;
+    profile.setAction("Jump", {"Space", "Mouse:Left", "Pad:A"});
+
+    KeyboardDevice keyboard;
+    MouseDevice mouse;
+    GamepadDevice pad(0);
+    pad.setConnected(true);
+    InputMapping mapping;
+    mapping.setKeyboard(&keyboard);
+    mapping.setMouse(&mouse);
+    mapping.setGamepad(&pad);
+    const KeyCode otherKeys[] = {KeyCode::Space};
+    mapping.bindAction("Other", otherKeys);
+    CHECK(profile.applyTo(mapping) == 0);
+
+    profile.setAction("Jump", {"Enter"});
+    CHECK(profile.applyTo(mapping) == 0);
+    keyboard.onKeyDown(KeyCode::Space);
+    mouse.onButtonDown(MouseButton::Left);
+    pad.onButtonDown(GamepadButton::A);
+    CHECK(!mapping.isActionPressed("Jump"));
+    CHECK(mapping.isActionPressed("Other"));
+    keyboard.onKeyDown(KeyCode::Enter);
+    CHECK(mapping.isActionPressed("Jump"));
+
+    profile.setAction("Jump", {"Pad:A"});
+    CHECK(profile.applyTo(mapping) == 0);
+    pad.onButtonUp(GamepadButton::A);
+    CHECK(!mapping.isActionPressed("Jump"));
+    pad.onButtonDown(GamepadButton::A);
+    CHECK(mapping.isActionPressed("Jump"));
+
+    profile.setAction("Jump", {});
+    CHECK(profile.applyTo(mapping) == 0);
+    CHECK(!mapping.hasAction("Jump"));
+    CHECK(!mapping.isActionPressed("Jump"));
+}
+
 TEST_CASE(test_profile_apply_axis_keypair_and_gamepad) {
     InputProfile profile;
     profile.setAxis("MoveX", {"A/D", "PadAxis:LeftX"});

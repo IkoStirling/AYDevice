@@ -34,7 +34,7 @@ and the save location; this does not measure hardware latency.
 
 ## Phase-3 (input profile / rebinding)
 
-- `InputProfile` — serializable snapshot of Action/Axis bindings a player can customize; `applyTo(mapping)` pushes bindings into the live `InputMapping`. Bindings are neutral string **tokens** so saved configs survive enum reordering and are hand-editable.
+- `InputProfile` — serializable snapshot of Action/Axis bindings a player can customize. `applyTo(mapping)` replaces all sources for each named binding in the live `InputMapping`. An empty source list clears that binding. Bindings are neutral string **tokens** so saved configs survive enum reordering and are hand-editable.
 - `AYInputNames` — stable enum↔string names for `KeyCode` / `MouseButton` / `GamepadButton` / `GamepadAxis`.
 - **AYConfig bridge** (`AYInputProfileConfig`, separate `AYDeviceConfig` target) — persists a profile through AYConfig under `Input.*` dot-keys. Kept out of the core library so `AYDevice` stays free of the AYConfig / nlohmann_json dependency; only consumers that persist bindings link `AYDeviceConfig`.
 
