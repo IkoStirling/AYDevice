@@ -66,6 +66,7 @@ struct DeviceInputEvent {
 
     int64_t pointerId = -1;
     std::string text;
+    /// UTF-8 byte offset in text for an in-progress composition.
     int compositionCursor = 0;
 };
 

@@ -64,7 +64,7 @@ Values go through Config's string/float API — human-readable and layerable
 ## Phase-3 (touch + text/IME)
 
 - `TouchDevice` — multi-touch contacts with per-frame phases (`Began` / `Moved` / `Stationary` / `Ended` / `Cancelled`), accumulated deltas, and a primary-contact helper. Fed from Win32 `WM_TOUCH` (window registered via `RegisterTouchWindow`, gated on `DeviceConfig::enableTouch`).
-- `TextInput` — committed UTF-8 text (`WM_CHAR`, surrogate-pair aware) plus in-progress IME composition string (`WM_IME_COMPOSITION`, via `imm32`). Gated by `setEnabled()` so game keybinds don't double-fire while a text field has focus; `onCommit` / `onCompositionUpdate` callbacks for live UI.
+- `TextInput` provides committed UTF-8 text (`WM_CHAR`, surrogate-pair aware) and in-progress IME composition (`WM_IME_COMPOSITION`, via `imm32`). The composition cursor is a UTF-8 byte offset at a code point boundary. `setEnabled()` gates delivery to `onCommit` and `onCompositionUpdate` while a text field has focus.
 - `DeviceManager` — `touch()` accessor (null unless enabled) and always-present `textInput()`; `pollEvents()` advances their frame state alongside the other devices.
 
 ## GameLoop integration (DeviceSubSystem)

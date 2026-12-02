@@ -147,6 +147,7 @@ using TouchCallback = std::function<void(int64_t id, float x, float y, TouchPhas
 // Text input: committed UTF-8 text (WM_CHAR / IME result) and in-progress IME
 // composition string (WM_IME_COMPOSITION), both already UTF-8 encoded.
 using CharCallback = std::function<void(const char* utf8, int byteCount)>;
+/// Cursor is a byte offset in the UTF-8 composition string.
 using CompositionCallback = std::function<void(const char* utf8, int byteCount, int cursor)>;
 
 } // namespace ayt::device

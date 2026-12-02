@@ -4,6 +4,7 @@
 #include <vector>
 
 #if defined(_WIN32)
+#  include "src/Win32CompositionCursor.h"
 #  ifndef WIN32_LEAN_AND_MEAN
 #    define WIN32_LEAN_AND_MEAN
 #  endif
@@ -13,6 +14,20 @@
 using namespace ayt::device;
 
 TEST_SUITE(AYDevice_WindowManager)
+
+#if defined(_WIN32)
+TEST_CASE(test_win32_composition_cursor_advances_on_utf8_boundaries) {
+    constexpr std::wstring_view text = L"A\u4e2d\U0001f600\u65e5";
+    CHECK(detail::win32CompositionCursor(text, -1) == 0);
+    CHECK(detail::win32CompositionCursor(text, 1) == 1);
+    CHECK(detail::win32CompositionCursor(text, 2) == 4);
+    CHECK(detail::win32CompositionCursor(text, 3) == 4);
+    CHECK(detail::win32CompositionCursor(text, 4) == 8);
+    CHECK(detail::win32CompositionCursor(text, 5) == 11);
+    CHECK(detail::win32CompositionCursor(text, 8) == 11);
+    CHECK(detail::win32CompositionCursor({}, 4) == 0);
+}
+#endif
 
 TEST_CASE(test_window_manager_create_hidden) {
     WindowManager windows;

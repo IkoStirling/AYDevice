@@ -1,5 +1,9 @@
 #include "AYDevice/WindowManager.h"
 
+#if defined(_WIN32)
+#  include "Win32CompositionCursor.h"
+#endif
+
 #include <algorithm>
 #include <string>
 #include <unordered_map>
@@ -80,6 +84,21 @@ void readClientSize(HWND hwnd, int& width, int& height);
 #endif
 
 } // namespace
+
+#if defined(_WIN32)
+int detail::win32CompositionCursor(std::wstring_view composition, int cursor)
+{
+    const int length = static_cast<int>(composition.size());
+    cursor = std::clamp(cursor, 0, length);
+    if (cursor > 0 && cursor < length
+        && IS_HIGH_SURROGATE(composition[cursor - 1])
+        && IS_LOW_SURROGATE(composition[cursor])) {
+        --cursor;
+    }
+    return cursor > 0 ? WideCharToMultiByte(CP_UTF8, 0, composition.data(), cursor,
+                                            nullptr, 0, nullptr, nullptr) : 0;
+}
+#endif
 
 #if defined(_WIN32)
 // PR-InputTrace: opt-in stderr trace for raw-input registration +
@@ -2261,9 +2280,10 @@ void WindowManager::processPlatformEvent(unsigned msg, std::uintptr_t wParam, st
                     ImmGetCompositionStringW(himc, GCS_COMPSTR, wide.data(), bytes);
                     const LONG cursor = ImmGetCompositionStringW(himc, GCS_CURSORPOS, nullptr, 0);
                     const std::string utf8 = wideToUtf8(wide.data(), static_cast<int>(wide.size()));
+                    const int utf8Cursor = detail::win32CompositionCursor(wide, static_cast<int>(cursor));
                     if (_impl->onComposition) {
                         _impl->onComposition(utf8.c_str(), static_cast<int>(utf8.size()),
-                                             static_cast<int>(cursor));
+                                             utf8Cursor);
                     }
                     DeviceInputEvent event{};
                     event.type = _impl->compositionActive
@@ -2271,7 +2291,7 @@ void WindowManager::processPlatformEvent(unsigned msg, std::uintptr_t wParam, st
                         : DeviceInputEventType::CompositionStart;
                     _impl->compositionActive = true;
                     event.text = utf8;
-                    event.compositionCursor = static_cast<int>(cursor);
+                    event.compositionCursor = utf8Cursor;
                     emitInputEvent(event);
                 } else {
                     if (_impl->onComposition) {
