@@ -15,7 +15,7 @@ int MouseDevice::index(MouseButton button)
 
 void MouseDevice::newFrame()
 {
-    _previous = _current;
+    _buttonFrame.newFrame();
     _delta = Vector2{};
     _wheelDelta = 0.0f;
 }
@@ -39,13 +39,13 @@ void MouseDevice::onRelativeMove(float deltaX, float deltaY)
 void MouseDevice::onButtonDown(MouseButton button)
 {
     const int i = index(button);
-    if (i >= 0) _current[i] = true;
+    if (i >= 0) _buttonFrame.set(i, true);
 }
 
 void MouseDevice::onButtonUp(MouseButton button)
 {
     const int i = index(button);
-    if (i >= 0) _current[i] = false;
+    if (i >= 0) _buttonFrame.set(i, false);
 }
 
 void MouseDevice::onWheel(float delta)
@@ -55,7 +55,7 @@ void MouseDevice::onWheel(float delta)
 
 void MouseDevice::releaseAllButtons()
 {
-    _current.fill(false);
+    _buttonFrame.releaseAll();
     _delta = Vector2{};
     _wheelDelta = 0.0f;
     _hasLastPosition = false;
@@ -63,8 +63,7 @@ void MouseDevice::releaseAllButtons()
 
 void MouseDevice::reset()
 {
-    _current.fill(false);
-    _previous.fill(false);
+    _buttonFrame.reset();
     _position = Vector2{};
     _delta = Vector2{};
     _wheelDelta = 0.0f;
@@ -74,19 +73,19 @@ void MouseDevice::reset()
 bool MouseDevice::isButtonPressed(MouseButton button) const
 {
     const int i = index(button);
-    return i >= 0 && _current[i];
+    return i >= 0 && _buttonFrame.held(i);
 }
 
 bool MouseDevice::isButtonJustPressed(MouseButton button) const
 {
     const int i = index(button);
-    return i >= 0 && _current[i] && !_previous[i];
+    return i >= 0 && _buttonFrame.justPressed(i);
 }
 
 bool MouseDevice::isButtonJustReleased(MouseButton button) const
 {
     const int i = index(button);
-    return i >= 0 && !_current[i] && _previous[i];
+    return i >= 0 && _buttonFrame.justReleased(i);
 }
 
 } // namespace ayt::device

@@ -25,6 +25,12 @@ and the save location; this does not measure hardware latency.
 - `DeviceManager` — owns keyboard/mouse/mapping; `pollEvents()` advances frame edges then drains the platform pump
 - Win32 message → `KeyCode` / `MouseButton` translation wired through `WindowManager` input callbacks
 
+After polling, a key or button tapped within one frame can report both edges
+with its final held state false. Action edges follow the combined held state of
+all bound sources. A handoff that keeps any source held produces no Action edge.
+Fixed-tick snapshots merge each edge flag across polls targeting the same tick
+and expose those flags for that tick only.
+
 ## Phase-3 (gamepad)
 
 - `GamepadDevice` — XInput backend, up to 4 slots; sticks (deadzoned, normalized -1..1), triggers (0..1), buttons with per-frame edges, and rumble (`setVibration` / `stopVibration`)
@@ -124,6 +130,9 @@ Kept in a separate target so the core `AYDevice` library stays free of the
 | `WindowResizeEvent` | Window size delta after `pollEvents` |
 | `WindowCloseEvent` | Close requested |
 | `DeviceActionEvent` | Bound InputMapping **just-pressed** / **just-released** (`actionId` = FNV-1a of action name) |
+
+Each poll publishes at most one event per edge kind for an Action. If both
+kinds occur, the last event matches the Action's held state at the end of the poll.
 
 **Not** posted: continuous axes / mouse deltas (`DeviceAxisEvent` catalog exists but stays off-bus by design). See [`../AYEventSystem/README.md`](../AYEventSystem/README.md).
 

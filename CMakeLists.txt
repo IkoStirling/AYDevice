@@ -35,6 +35,7 @@ set(HEADERS
     include/AYDevice/KeyboardDevice.h
     include/AYDevice/MouseDevice.h
     include/AYDevice/GamepadDevice.h
+    include/AYDevice/detail/ButtonFrame.h
     include/AYDevice/TouchDevice.h
     include/AYDevice/TextInput.h
     include/AYDevice/InputMapping.h

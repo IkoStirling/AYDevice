@@ -107,7 +107,10 @@ public:
      * Call from the game/UI thread that owns DeviceManager polling.
      */
     bool isActionPressed(std::string_view action) const;
+    /// Reports a transition from zero to at least one held source this frame.
+    /// A complete tap can report both edges in one frame.
     bool isActionJustPressed(std::string_view action) const;
+    /// Reports a transition from at least one held source to zero this frame.
     bool isActionJustReleased(std::string_view action) const;
 
     // Deterministic fixed-tick snapshot. Platform captures input for the next
@@ -193,6 +196,13 @@ private:
         std::vector<MouseButton>   buttons;
         std::vector<GamepadButton> gamepadButtons;
     };
+
+    struct ActionEdges {
+        bool pressed = false;
+        bool released = false;
+    };
+
+    ActionEdges readActionEdges(const ActionBinding& binding) const;
 
     struct GamepadAxisSource {
         GamepadAxis axis = GamepadAxis::LeftX;

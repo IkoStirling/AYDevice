@@ -3,15 +3,14 @@
 
 #include "AYDevice/InputDevice.h"
 #include "AYDevice/InputTypes.h"
-
-#include <array>
+#include "AYDevice/detail/ButtonFrame.h"
 
 namespace ayt::device {
 
 // Tracks cursor position (window client space), button state, and wheel.
 //
 // Event flow per frame:
-//   1. newFrame()             -> snapshot buttons, clear per-frame deltas
+//   1. newFrame()             -> snapshot buttons, clear edges and deltas
 //   2. onMove/onButton/onWheel-> platform feeds this frame's events
 //   3. queries                -> position / delta / isButtonPressed / ...
 class MouseDevice final : public IInputDevice {
@@ -29,8 +28,7 @@ public:
     void onButtonDown(MouseButton button);
     void onButtonUp(MouseButton button);
     void onWheel(float delta);
-    // Release held buttons and discard motion continuity while retaining the
-    // previous-frame snapshot for just-released edges.
+    // Record releases for held buttons and discard motion continuity.
     void releaseAllButtons();
     void reset();
 
@@ -44,6 +42,7 @@ public:
     bool isButtonJustReleased(MouseButton button) const;
 
 private:
+    friend class InputMapping;
     static int index(MouseButton button);
 
     Vector2 _position{};
@@ -51,8 +50,7 @@ private:
     float   _wheelDelta = 0.0f;
     bool    _hasLastPosition = false;
 
-    std::array<bool, kMouseButtonCount> _current{};
-    std::array<bool, kMouseButtonCount> _previous{};
+    detail::ButtonFrame<kMouseButtonCount> _buttonFrame;
 };
 
 } // namespace ayt::device

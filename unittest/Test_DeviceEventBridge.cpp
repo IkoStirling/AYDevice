@@ -22,6 +22,7 @@
 #include <atomic>
 #include <span>
 #include <utility>
+#include <vector>
 
 using namespace ayt::device;
 
@@ -204,9 +205,11 @@ TEST_CASE(Bridge_DeviceAction_PostsOnJustPressed) {
 
     std::atomic<int> pressCount{0};
     std::atomic<int> releaseCount{0};
+    std::vector<bool> edgeOrder;
     ayt::event::SubscriptionScope scope;
     scope.subscribe<ayt::event::DeviceActionEvent>(
         [&](const ayt::event::DeviceActionEvent& e) {
+            edgeOrder.push_back(e.pressed);
             if (e.pressed) {
                 pressCount.fetch_add(1);
             } else {
@@ -237,6 +240,30 @@ TEST_CASE(Bridge_DeviceAction_PostsOnJustPressed) {
     sub.publishPendingInputEvents();
     bus.pump();
     CHECK_INT_EQ(releaseCount.load(), 1);
+
+    auto* kb = sub.manager().keyboard();
+    CHECK(kb != nullptr);
+    if (kb != nullptr) {
+        sub.manager().pollEvents();
+        edgeOrder.clear();
+        kb->onKeyDown(KeyCode::Space);
+        kb->onKeyUp(KeyCode::Space);
+        sub.publishPendingInputEvents();
+        bus.pump();
+        CHECK((edgeOrder == std::vector<bool>{true, false}));
+
+        sub.manager().pollEvents();
+        kb->onKeyDown(KeyCode::Space);
+        sub.publishPendingInputEvents();
+        bus.pump();
+        sub.manager().pollEvents();
+        edgeOrder.clear();
+        kb->onKeyUp(KeyCode::Space);
+        kb->onKeyDown(KeyCode::Space);
+        sub.publishPendingInputEvents();
+        bus.pump();
+        CHECK((edgeOrder == std::vector<bool>{false, true}));
+    }
 
     scope.disconnect();
     sub.shutdown();

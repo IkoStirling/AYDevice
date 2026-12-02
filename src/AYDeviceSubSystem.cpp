@@ -29,11 +29,19 @@ void postActionEdges(InputMapping& mapping)
 {
     auto& bus = ayt::event::EventBus::instance();
     mapping.forEachAction([&](std::string_view name) {
-        if (mapping.isActionJustPressed(name)) {
-            bus.post(ayt::event::DeviceActionEvent{actionIdFromName(name), true});
-        }
-        if (mapping.isActionJustReleased(name)) {
-            bus.post(ayt::event::DeviceActionEvent{actionIdFromName(name), false});
+        const bool pressed = mapping.isActionJustPressed(name);
+        const bool released = mapping.isActionJustReleased(name);
+        if (!pressed && !released) return;
+
+        const int actionId = actionIdFromName(name);
+        if (pressed && released) {
+            // The event pair summarizes this poll. Its last event agrees
+            // with the action's final held state.
+            const bool held = mapping.isActionPressed(name);
+            bus.post(ayt::event::DeviceActionEvent{actionId, !held});
+            bus.post(ayt::event::DeviceActionEvent{actionId, held});
+        } else {
+            bus.post(ayt::event::DeviceActionEvent{actionId, pressed});
         }
     });
 }

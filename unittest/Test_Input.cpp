@@ -1,6 +1,7 @@
 #include "AYTest.h"
 #include "AYDevice/KeyboardDevice.h"
 #include "AYDevice/MouseDevice.h"
+#include "AYDevice/GamepadDevice.h"
 #include "AYDevice/InputMapping.h"
 
 using namespace ayt::device;
@@ -136,6 +137,111 @@ TEST_CASE(test_mapping_action_keyboard_and_mouse) {
 
     // Unbound action is false, not a crash.
     CHECK(!mapping.isActionPressed("Nonexistent"));
+}
+
+TEST_CASE(test_keyboard_and_mouse_taps_retain_both_edges_until_the_next_frame) {
+    KeyboardDevice keyboard;
+    MouseDevice mouse;
+    InputMapping mapping;
+    mapping.setKeyboard(&keyboard);
+    mapping.setMouse(&mouse);
+    const KeyCode keys[] = {KeyCode::Space};
+    const MouseButton buttons[] = {MouseButton::Left};
+    mapping.bindAction("TapKey", keys);
+    mapping.bindActionMouse("TapMouse", buttons);
+
+    keyboard.newFrame();
+    mouse.newFrame();
+    keyboard.onKeyDown(KeyCode::Space);
+    keyboard.onKeyDown(KeyCode::Space);
+    keyboard.onKeyUp(KeyCode::Space);
+    mouse.onButtonDown(MouseButton::Left);
+    mouse.onButtonUp(MouseButton::Left);
+
+    CHECK(!keyboard.isKeyPressed(KeyCode::Space));
+    CHECK(keyboard.isKeyJustPressed(KeyCode::Space));
+    CHECK(keyboard.isKeyJustReleased(KeyCode::Space));
+    CHECK(!mouse.isButtonPressed(MouseButton::Left));
+    CHECK(mouse.isButtonJustPressed(MouseButton::Left));
+    CHECK(mouse.isButtonJustReleased(MouseButton::Left));
+    for (const auto* action : {"TapKey", "TapMouse"}) {
+        CHECK(!mapping.isActionPressed(action));
+        CHECK(mapping.isActionJustPressed(action));
+        CHECK(mapping.isActionJustReleased(action));
+    }
+
+    mapping.captureTickInputFrame(1);
+    keyboard.newFrame();
+    mouse.newFrame();
+    mapping.captureTickInputFrame(1);
+    mapping.beginSimulationTick(1);
+    for (const auto* action : {"TapKey", "TapMouse"}) {
+        CHECK(!mapping.isActionJustPressed(action));
+        CHECK(!mapping.isActionJustReleased(action));
+        CHECK(!mapping.isTickActionPressed(action));
+        CHECK(mapping.isTickActionJustPressed(action));
+        CHECK(mapping.isTickActionJustReleased(action));
+    }
+    mapping.beginSimulationTick(2);
+    for (const auto* action : {"TapKey", "TapMouse"}) {
+        CHECK(!mapping.isTickActionJustPressed(action));
+        CHECK(!mapping.isTickActionJustReleased(action));
+    }
+}
+
+TEST_CASE(test_action_edges_follow_the_logical_held_state_of_all_alternatives) {
+    KeyboardDevice keyboard;
+    MouseDevice mouse;
+    GamepadDevice gamepad;
+    InputMapping mapping;
+    mapping.setKeyboard(&keyboard);
+    mapping.setMouse(&mouse);
+    mapping.setGamepad(&gamepad);
+    gamepad.setConnected(true);
+    const KeyCode keys[] = {KeyCode::Space, KeyCode::Space, KeyCode::W};
+    const MouseButton buttons[] = {MouseButton::Left};
+    const GamepadButton padButtons[] = {GamepadButton::A};
+    mapping.bindAction("Action", keys);
+    mapping.bindActionMouse("Action", buttons);
+    mapping.bindActionGamepad("Action", padButtons);
+
+    const auto nextFrame = [&] {
+        keyboard.newFrame();
+        mouse.newFrame();
+        gamepad.newFrame();
+    };
+    nextFrame();
+    keyboard.onKeyDown(KeyCode::Space);
+    CHECK(mapping.isActionJustPressed("Action"));
+    nextFrame();
+    keyboard.onKeyDown(KeyCode::Space);
+    keyboard.onKeyDown(KeyCode::W);
+    CHECK(!keyboard.isKeyJustPressed(KeyCode::Space));
+    CHECK(!mapping.isActionJustPressed("Action"));
+    nextFrame();
+    keyboard.onKeyUp(KeyCode::Space);
+    CHECK(mapping.isActionPressed("Action"));
+    CHECK(!mapping.isActionJustReleased("Action"));
+
+    nextFrame();
+    mouse.onButtonDown(MouseButton::Left);
+    keyboard.releaseAll();
+    CHECK(mapping.isActionPressed("Action"));
+    CHECK(!mapping.isActionJustPressed("Action"));
+    CHECK(!mapping.isActionJustReleased("Action"));
+
+    nextFrame();
+    mouse.releaseAllButtons();
+    gamepad.onButtonDown(GamepadButton::A);
+    CHECK(mapping.isActionPressed("Action"));
+    CHECK(mapping.isActionJustPressed("Action"));
+    CHECK(mapping.isActionJustReleased("Action"));
+
+    nextFrame();
+    gamepad.setConnected(false);
+    CHECK(!mapping.isActionPressed("Action"));
+    CHECK(!mapping.isActionJustPressed("Action"));
+    CHECK(mapping.isActionJustReleased("Action"));
 }
 
 TEST_CASE(test_mapping_axis) {

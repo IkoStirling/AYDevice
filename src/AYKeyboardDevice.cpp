@@ -20,7 +20,7 @@ bool KeyboardDevice::inRange(KeyCode key)
 
 void KeyboardDevice::newFrame()
 {
-    _previous = _current;
+    _buttonFrame.newFrame();
 }
 
 void KeyboardDevice::onKeyDown(KeyCode key)
@@ -31,7 +31,7 @@ void KeyboardDevice::onKeyDown(KeyCode key)
     // platforms into the canonical Unknown state).
     const int i = index(key);
     if (i >= 0) {
-        _current[i] = true;
+        _buttonFrame.set(i, true);
     }
 }
 
@@ -39,19 +39,18 @@ void KeyboardDevice::onKeyUp(KeyCode key)
 {
     const int i = index(key);
     if (i >= 0) {
-        _current[i] = false;
+        _buttonFrame.set(i, false);
     }
 }
 
 void KeyboardDevice::releaseAll()
 {
-    _current.fill(false);
+    _buttonFrame.releaseAll();
 }
 
 void KeyboardDevice::reset()
 {
-    _current.fill(false);
-    _previous.fill(false);
+    _buttonFrame.reset();
 }
 
 bool KeyboardDevice::isKeyPressed(KeyCode key) const
@@ -61,21 +60,19 @@ bool KeyboardDevice::isKeyPressed(KeyCode key) const
     // masked the actual cause — callers couldn't tell whether the
     // key was genuinely unpressed or the platform leaked garbage).
     const int i = index(key);
-    return i >= 0 && _current[i];
+    return i >= 0 && _buttonFrame.held(i);
 }
 
 bool KeyboardDevice::isKeyJustPressed(KeyCode key) const
 {
     const int i = index(key);
-    if (i < 0) return false;
-    return _current[i] && !_previous[i];
+    return i >= 0 && _buttonFrame.justPressed(i);
 }
 
 bool KeyboardDevice::isKeyJustReleased(KeyCode key) const
 {
     const int i = index(key);
-    if (i < 0) return false;
-    return !_current[i] && _previous[i];
+    return i >= 0 && _buttonFrame.justReleased(i);
 }
 
 } // namespace ayt::device

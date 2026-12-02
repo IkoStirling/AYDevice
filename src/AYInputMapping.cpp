@@ -1,5 +1,7 @@
 #include "AYDevice/InputMapping.h"
 #include <algorithm>
+#include <array>
+#include <bitset>
 
 #include "AYDevice/KeyboardDevice.h"
 #include "AYDevice/MouseDevice.h"
@@ -151,64 +153,70 @@ bool InputMapping::isActionPressed(std::string_view action) const
     return false;
 }
 
+InputMapping::ActionEdges InputMapping::readActionEdges(const ActionBinding& binding) const
+{
+    constexpr int maxButtonCount = std::max({kKeyCodeCount, kMouseButtonCount, kGamepadButtonCount});
+    struct ButtonStream {
+        std::bitset<maxButtonCount> bound;
+        std::span<const detail::ButtonTransition> remaining;
+    };
+    std::array<ButtonStream, 3> streams;
+    int held = 0;
+    const auto load = [&](ButtonStream& stream, const auto& frame, const auto& sources, auto indexOf) {
+        stream.remaining = frame.transitions();
+        for (auto source : sources) {
+            const int index = indexOf(source);
+            if (index < 0 || stream.bound[index]) continue;
+            stream.bound.set(index);
+            if (frame.heldAtStart(index)) ++held;
+        }
+    };
+
+    if (_keyboard && !binding.keys.empty()) {
+        load(streams[0], _keyboard->_buttonFrame, binding.keys, KeyboardDevice::index);
+    }
+    if (_mouse && !binding.buttons.empty()) {
+        load(streams[1], _mouse->_buttonFrame, binding.buttons, MouseDevice::index);
+    }
+    if (_gamepad && !binding.gamepadButtons.empty()) {
+        load(streams[2], _gamepad->_buttonFrame, binding.gamepadButtons, GamepadDevice::buttonIndex);
+    }
+
+    ActionEdges edges;
+    while (!edges.pressed || !edges.released) {
+        // Merge the three ordered streams so an overlapping handoff among
+        // alternatives leaves the action held even within a single poll.
+        ButtonStream* next = nullptr;
+        for (auto& stream : streams) {
+            if (!stream.remaining.empty() &&
+                (!next || stream.remaining.front().order < next->remaining.front().order)) {
+                next = &stream;
+            }
+        }
+        if (!next) break;
+
+        const auto& transition = next->remaining.front();
+        next->remaining = next->remaining.subspan(1);
+        if (!next->bound[transition.index]) continue;
+        if (transition.pressed) {
+            if (held++ == 0) edges.pressed = true;
+        } else {
+            if (--held == 0) edges.released = true;
+        }
+    }
+    return edges;
+}
+
 bool InputMapping::isActionJustPressed(std::string_view action) const
 {
     const ActionBinding* binding = findAction(action);
-    if (binding == nullptr) {
-        return false;
-    }
-    if (_keyboard != nullptr) {
-        for (KeyCode key : binding->keys) {
-            if (_keyboard->isKeyJustPressed(key)) {
-                return true;
-            }
-        }
-    }
-    if (_mouse != nullptr) {
-        for (MouseButton button : binding->buttons) {
-            if (_mouse->isButtonJustPressed(button)) {
-                return true;
-            }
-        }
-    }
-    if (_gamepad != nullptr) {
-        for (GamepadButton button : binding->gamepadButtons) {
-            if (_gamepad->isButtonJustPressed(button)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return binding && readActionEdges(*binding).pressed;
 }
 
 bool InputMapping::isActionJustReleased(std::string_view action) const
 {
     const ActionBinding* binding = findAction(action);
-    if (binding == nullptr) {
-        return false;
-    }
-    if (_keyboard != nullptr) {
-        for (KeyCode key : binding->keys) {
-            if (_keyboard->isKeyJustReleased(key)) {
-                return true;
-            }
-        }
-    }
-    if (_mouse != nullptr) {
-        for (MouseButton button : binding->buttons) {
-            if (_mouse->isButtonJustReleased(button)) {
-                return true;
-            }
-        }
-    }
-    if (_gamepad != nullptr) {
-        for (GamepadButton button : binding->gamepadButtons) {
-            if (_gamepad->isButtonJustReleased(button)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return binding && readActionEdges(*binding).released;
 }
 
 void InputMapping::captureTickInputFrame(uint64_t targetSimTick)
@@ -220,16 +228,13 @@ void InputMapping::captureTickInputFrame(uint64_t targetSimTick)
     }
     _pendingInputSimTick = targetSimTick;
 
-    forEachAction([&](std::string_view action) {
-        auto it = _pendingTickActions.find(action);
-        if (it == _pendingTickActions.end()) {
-            it = _pendingTickActions.emplace(std::string(action), TickActionState{}).first;
-        }
-        TickActionState& state = it->second;
+    for (const auto& [action, binding] : _actions) {
+        TickActionState& state = _pendingTickActions.try_emplace(action).first->second;
+        const ActionEdges edges = readActionEdges(binding);
         state.pressed = isActionPressed(action);
-        state.justPressed = state.justPressed || isActionJustPressed(action);
-        state.justReleased = state.justReleased || isActionJustReleased(action);
-    });
+        state.justPressed = state.justPressed || edges.pressed;
+        state.justReleased = state.justReleased || edges.released;
+    }
     forEachAxis([&](std::string_view axis) {
         auto it = _pendingTickAxes.find(axis);
         if (it == _pendingTickAxes.end()) {

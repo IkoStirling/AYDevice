@@ -1,6 +1,7 @@
 #include "AYDevice/GamepadDevice.h"
 
 #include <algorithm>
+#include <bitset>
 #include <cmath>
 
 #if defined(AY_DEVICE_USE_SDL2)
@@ -127,7 +128,7 @@ int GamepadDevice::axisIndex(GamepadAxis axis)
 
 void GamepadDevice::newFrame()
 {
-    _previous = _current;
+    _buttonFrame.newFrame();
 }
 
 void GamepadDevice::poll()
@@ -144,11 +145,7 @@ void GamepadDevice::poll()
         // UI does not flicker to "disconnected" on a single slow poll.
         if (result == ERROR_DEVICE_NOT_CONNECTED
             || result == ERROR_INVALID_PARAMETER) {
-            if (_connected) {
-                _connected = false;
-                _current.fill(false);
-                _axes.fill(0.0f);
-            }
+            if (_connected) setConnected(false);
         }
         // Otherwise: transient — keep last state. Caller may still see
         // stale buttons held, but next successful poll will refresh.
@@ -158,11 +155,13 @@ void GamepadDevice::poll()
     _connected = true;
     const XINPUT_GAMEPAD& pad = state.Gamepad;
 
+    std::bitset<kGamepadButtonCount> buttons;
     for (int i = 0; i < kGamepadButtonCount; ++i) {
         const GamepadButton button = xinputButtonAt(i);
         const WORD mask = xinputButtonMask(button);
-        _current[i] = mask != 0 && (pad.wButtons & mask) != 0;
+        buttons[i] = mask != 0 && (pad.wButtons & mask) != 0;
     }
+    _buttonFrame.sample(buttons);
 
     _axes[axisIndex(GamepadAxis::LeftX)] =
         applyDeadzone(static_cast<float>(pad.sThumbLX) / kStickMax, kLeftStickDeadzone);
@@ -184,11 +183,13 @@ void GamepadDevice::poll()
     }
 
     _connected = true;
+    std::bitset<kGamepadButtonCount> buttons;
     for (int i = 0; i < kGamepadButtonCount; ++i) {
         const auto button = sdlButton(static_cast<GamepadButton>(i));
-        _current[i] = button != SDL_CONTROLLER_BUTTON_INVALID
-                   && SDL_GameControllerGetButton(controller, button) != 0;
+        buttons[i] = button != SDL_CONTROLLER_BUTTON_INVALID
+                  && SDL_GameControllerGetButton(controller, button) != 0;
     }
+    _buttonFrame.sample(buttons);
 
     const auto axis = [controller](SDL_GameControllerAxis which) {
         return normalizeSdlAxis(SDL_GameControllerGetAxis(controller, which));
@@ -212,19 +213,17 @@ void GamepadDevice::poll()
 
 bool GamepadDevice::isButtonPressed(GamepadButton button) const
 {
-    return _current[buttonIndex(button)];
+    return _buttonFrame.held(buttonIndex(button));
 }
 
 bool GamepadDevice::isButtonJustPressed(GamepadButton button) const
 {
-    const int i = buttonIndex(button);
-    return _current[i] && !_previous[i];
+    return _buttonFrame.justPressed(buttonIndex(button));
 }
 
 bool GamepadDevice::isButtonJustReleased(GamepadButton button) const
 {
-    const int i = buttonIndex(button);
-    return !_current[i] && _previous[i];
+    return _buttonFrame.justReleased(buttonIndex(button));
 }
 
 void GamepadDevice::setVibration(float leftMotor, float rightMotor)
@@ -264,19 +263,19 @@ void GamepadDevice::setConnected(bool connected)
 {
     _connected = connected;
     if (!connected) {
-        _current.fill(false);
+        _buttonFrame.releaseAll();
         _axes.fill(0.0f);
     }
 }
 
 void GamepadDevice::onButtonDown(GamepadButton button)
 {
-    _current[buttonIndex(button)] = true;
+    _buttonFrame.set(buttonIndex(button), true);
 }
 
 void GamepadDevice::onButtonUp(GamepadButton button)
 {
-    _current[buttonIndex(button)] = false;
+    _buttonFrame.set(buttonIndex(button), false);
 }
 
 void GamepadDevice::setAxis(GamepadAxis axis, float value)
@@ -288,8 +287,7 @@ void GamepadDevice::reset()
 {
     _platformController = nullptr;
     _connected = false;
-    _current.fill(false);
-    _previous.fill(false);
+    _buttonFrame.reset();
     _axes.fill(0.0f);
 }
 

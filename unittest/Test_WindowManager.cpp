@@ -269,6 +269,10 @@ TEST_CASE(test_device_manager_emits_ordered_platform_neutral_input) {
     config.window.title = "Device input outlet test";
     config.window.hidden = true;
     CHECK(devices.initialize(config));
+    const KeyCode keys[] = {KeyCode::A};
+    const MouseButton buttons[] = {MouseButton::Left};
+    devices.mapping().bindAction("KeyTap", keys);
+    devices.mapping().bindActionMouse("MouseTap", buttons);
 
     std::vector<DeviceInputEvent> received;
     const DeviceInputListenerId listener = devices.addInputListener(
@@ -297,6 +301,11 @@ TEST_CASE(test_device_manager_emits_ordered_platform_neutral_input) {
     const auto beforePollNs = inputMonotonicTimeNs();
     devices.pollEvents();
     const auto afterPollNs = inputMonotonicTimeNs();
+    for (const auto* action : {"KeyTap", "MouseTap"}) {
+        CHECK(!devices.mapping().isActionPressed(action));
+        CHECK(devices.mapping().isActionJustPressed(action));
+        CHECK(devices.mapping().isActionJustReleased(action));
+    }
 
     int moveCount = 0;
     int buttonCount = 0;

@@ -3,6 +3,7 @@
 
 #include "AYDevice/InputDevice.h"
 #include "AYDevice/InputTypes.h"
+#include "AYDevice/detail/ButtonFrame.h"
 
 #include <array>
 #include <cstdint>
@@ -14,7 +15,7 @@ namespace ayt::device {
 // for tests and custom backends.
 //
 // Frame flow (driven by DeviceManager):
-//   1. newFrame() -> snapshot buttons as "previous"
+//   1. newFrame() -> snapshot starting buttons and clear edges
 //   2. poll()     -> refresh connected / buttons / axes from XInput
 //   3. queries    -> stick/trigger/button state and edges
 class GamepadDevice final : public IInputDevice {
@@ -56,6 +57,7 @@ public:
 
 private:
     friend class DeviceManager;
+    friend class InputMapping;
 
     void attachPlatformController(void* controller);
     static int buttonIndex(GamepadButton button);
@@ -65,8 +67,7 @@ private:
     bool _connected = false;
     void* _platformController = nullptr;
 
-    std::array<bool, kGamepadButtonCount> _current{};
-    std::array<bool, kGamepadButtonCount> _previous{};
+    detail::ButtonFrame<kGamepadButtonCount> _buttonFrame;
     std::array<float, kGamepadAxisCount>  _axes{};
 };
 
