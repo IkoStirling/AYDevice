@@ -127,6 +127,29 @@ TEST_CASE(test_top_level_owner_and_runtime_title) {
     windows.destroyWindow();
 }
 
+TEST_CASE(test_top_level_keeps_negative_coordinates_and_one_explicit_axis) {
+    WindowManager windows;
+    TopLevelWindowDesc desc{};
+    desc.visible = false;
+    auto checkPosition = [&](bool borderless, int x, int y) {
+        desc.borderless = borderless;
+        desc.x = x;
+        desc.y = y;
+        void* handle = nullptr;
+        CHECK(windows.createTopLevelWindow(desc, handle));
+        if (!handle) return;
+        RECT position{};
+        CHECK(GetWindowRect(static_cast<HWND>(handle), &position));
+        if (x != -1) CHECK(position.left == x);
+        if (y != -1) CHECK(position.top == y);
+        windows.destroyTopLevelWindow(handle);
+    };
+    checkPosition(true, -400, 200);
+    checkPosition(false, 200, -400);
+    checkPosition(true, -1, -400);
+    checkPosition(false, -400, -1);
+}
+
 // -------------------------------------------------------------------------
 // 2. Resize callback fires. Win32's WM_SIZE cannot be synthesised by
 //    SendMessage (the kernel generates it). Instead, MoveWindow triggers

@@ -42,12 +42,15 @@ TEST_CASE(test_window_manager_resize_callback) {
 
     int reportedWidth = 0;
     int reportedHeight = 0;
+    int count = 0;
     windows.setWindowResizeCallback([&](int width, int height) {
         reportedWidth = width;
         reportedHeight = height;
+        ++count;
     });
 
     CHECK(windows.createWindow(info));
+    count = 0;
     windows.setSize(1024, 768);
 
     int width = 0;
@@ -57,11 +60,55 @@ TEST_CASE(test_window_manager_resize_callback) {
     CHECK(height == 768);
     CHECK(reportedWidth == 1024);
     CHECK(reportedHeight == 768);
+    CHECK(count == 1);
 
     windows.destroyWindow();
 }
 
 #if defined(_WIN32)
+TEST_CASE(test_window_manager_resize_uses_client_size_with_custom_chrome) {
+    WindowManager windows;
+    WindowCreateInfo info{};
+    info.hidden = true;
+    CHECK(windows.createWindow(info));
+    const HWND hwnd = static_cast<HWND>(windows.getWindowHandle());
+    CHECK(hwnd != nullptr);
+    if (!hwnd) return;
+
+    windows.setWindowMessageCallback([](unsigned message, std::uintptr_t,
+        std::intptr_t, bool& handled) -> std::intptr_t {
+        if (message == WM_NCCALCSIZE) handled = true;
+        return 0;
+    });
+    CHECK(SetWindowPos(hwnd, nullptr, 0, 0, 800, 600,
+        SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE));
+    int notifications = 0;
+    windows.setWindowResizeCallback([&](int, int) { ++notifications; });
+
+    windows.setSize(1024, 768);
+    RECT actual{};
+    CHECK(GetClientRect(hwnd, &actual));
+    CHECK(actual.right == 1024);
+    CHECK(actual.bottom == 768);
+    CHECK(windows.getWidth() == 1024);
+    CHECK(windows.getHeight() == 768);
+    CHECK(notifications == 1);
+}
+
+TEST_CASE(test_window_manager_recreation_clears_previous_close_request) {
+    WindowManager windows;
+    WindowCreateInfo info{};
+    info.hidden = true;
+    CHECK(windows.createWindow(info));
+    const HWND original = static_cast<HWND>(windows.getWindowHandle());
+    CHECK(original != nullptr);
+    if (!original) return;
+    SendMessageW(original, WM_CLOSE, 0, 0);
+    windows.destroyWindow();
+    CHECK(windows.createWindow(info));
+    CHECK(!windows.consumeCloseRequested());
+}
+
 TEST_CASE(test_window_manager_child_surface) {
     WindowManager windows;
     WindowCreateInfo info{};

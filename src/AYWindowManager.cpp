@@ -665,6 +665,7 @@ bool WindowManager::createWindow(const WindowCreateInfo& info)
     if (_impl->valid) {
         return true;
     }
+    _impl->closeRequested = false;
 
 #if defined(AY_DEVICE_USE_SDL2)
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -845,10 +846,10 @@ void WindowManager::destroyWindow()
         _impl->hwnd = nullptr;
     }
     _impl->pendingHighSurrogate = 0;
+    _impl->mouseLeaveTracking = false;
 #endif
 
     _impl->valid = false;
-    _impl->mouseLeaveTracking = false;
     _impl->compositionActive = false;
 }
 
@@ -935,15 +936,29 @@ void WindowManager::setSize(int width, int height)
         _impl->height = height;
     }
 #elif defined(_WIN32)
-    if (_impl->hwnd != nullptr) {
-        RECT rect{0, 0, width, height};
-        AdjustWindowRect(&rect, GetWindowLongW(_impl->hwnd, GWL_STYLE), FALSE);
-        SetWindowPos(_impl->hwnd, nullptr, 0, 0,
-                     rect.right - rect.left,
-                     rect.bottom - rect.top,
-                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        readClientSize(_impl->hwnd, _impl->width, _impl->height);
+    if (const HWND hwnd = _impl->hwnd) {
+        RECT outer{}, client{};
+        RECT target{0, 0, width, height};
+        if (!IsIconic(hwnd) && GetWindowRect(hwnd, &outer) && GetClientRect(hwnd, &client)) {
+            // Native message handlers can override the style's non-client area.
+            target.right += (outer.right - outer.left) - (client.right - client.left);
+            target.bottom += (outer.bottom - outer.top) - (client.bottom - client.top);
+        } else {
+            AdjustWindowRect(&target, GetWindowLongW(hwnd, GWL_STYLE), FALSE);
+        }
+        if (!SetWindowPos(hwnd, nullptr, 0, 0, target.right - target.left,
+                         target.bottom - target.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+            || _impl->hwnd != hwnd) return;
+
+        // SetWindowPos may already have delivered WM_SIZE synchronously.
+        int clientWidth = _impl->width;
+        int clientHeight = _impl->height;
+        readClientSize(hwnd, clientWidth, clientHeight);
+        if (clientWidth != _impl->width || clientHeight != _impl->height) {
+            notifyResized(clientWidth, clientHeight);
+        }
     }
+    return;
 #endif
 
     notifyResized(_impl->width, _impl->height);
@@ -1462,8 +1477,11 @@ bool WindowManager::createTopLevelWindow(const TopLevelWindowDesc& desc, void*& 
     // The public header uses `-1` as the "OS default position" sentinel
     // (K-INV-D5-3 forbids pulling Win32's `CW_USEDEFAULT` into the public
     // header); translate it back to the proper macro here.
-    const int xPos = (desc.x < 0) ? CW_USEDEFAULT : desc.x;
-    const int yPos = (desc.y < 0) ? CW_USEDEFAULT : desc.y;
+    const bool defaultX = desc.x == -1;
+    const bool defaultY = desc.y == -1;
+    const bool useDefaultPosition = defaultX || defaultY;
+    const int xPos = useDefaultPosition ? CW_USEDEFAULT : desc.x;
+    const int yPos = useDefaultPosition ? CW_USEDEFAULT : desc.y;
     // Bordered: grow the OS frame so CLIENT == desc size (promote card
     // fits without overflow). Borderless: WS_POPUP, no caption — size
     // is already client pixels (DockCard paints its own title chrome).
@@ -1507,6 +1525,16 @@ bool WindowManager::createTopLevelWindow(const TopLevelWindowDesc& desc, void*& 
 
     if (hwnd == nullptr) {
         return false;
+    }
+    if (defaultX != defaultY) {
+        // Win32 chooses its default position as a pair. Keep the default
+        // coordinate and apply the caller's explicit coordinate before showing.
+        RECT position{};
+        if (GetWindowRect(hwnd, &position)) {
+            SetWindowPos(hwnd, nullptr, defaultX ? position.left : desc.x,
+                defaultY ? position.top : desc.y, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
     }
     if (desc.borderless && desc.resizable) {
         // Win11: square corners + dark NC/border so the thick-frame
