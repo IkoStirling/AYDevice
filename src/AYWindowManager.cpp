@@ -147,6 +147,11 @@ struct WindowManager::Impl {
 #if defined(_WIN32)
     HWND hwnd = nullptr;
     HINSTANCE instance = GetModuleHandleW(nullptr);
+    bool fullscreen = false;
+    DWORD windowedStyle = 0;
+    WINDOWPLACEMENT windowedPlacement{};
+    int minWidth = 0;
+    int minHeight = 0;
     std::vector<HWND> childWindows;
     std::vector<HWND> topLevelWindows;       // D5 — owns HWNDs created by createTopLevelWindow
 
@@ -216,6 +221,19 @@ HCURSOR nativeCursor(SystemCursorShape shape)
 const wchar_t* kMainWindowClass = L"AYDeviceMainWindow";
 const wchar_t* kChildWindowClass = L"AYDeviceChildSurface";
 
+DWORD resizeStyle(DWORD style, bool resizable)
+{
+    constexpr DWORD resizeFlags = WS_THICKFRAME | WS_MAXIMIZEBOX;
+    return resizable ? style | resizeFlags : style & ~resizeFlags;
+}
+
+bool setNativeWindowStyle(HWND hwnd, DWORD style)
+{
+    SetLastError(ERROR_SUCCESS);
+    return SetWindowLongW(hwnd, GWL_STYLE, static_cast<LONG>(style)) != 0
+        || GetLastError() == ERROR_SUCCESS;
+}
+
 bool registerMainWindowClass(HINSTANCE instance)
 {
     WNDCLASSEXW wc{};
@@ -233,6 +251,11 @@ bool registerMainWindowClass(HINSTANCE instance)
                 owner->tryHandleUserMessage(msg, wParam, lParam, handled));
             if (handled) {
                 return userResult;
+            }
+            if (msg == WM_GETMINMAXINFO) {
+                const auto result = DefWindowProcW(hwnd, msg, wParam, lParam);
+                owner->processPlatformEvent(msg, wParam, lParam);
+                return result;
             }
             owner->processPlatformEvent(msg, wParam, lParam);
             if (msg == WM_SETCURSOR && LOWORD(lParam) == HTCLIENT
@@ -733,10 +756,7 @@ bool WindowManager::createWindow(const WindowCreateInfo& info)
         return false;
     }
 
-    DWORD style = WS_OVERLAPPEDWINDOW;
-    if (!info.resizable) {
-        style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
-    }
+    const DWORD style = resizeStyle(WS_OVERLAPPEDWINDOW, info.resizable);
 
     RECT rect{0, 0, info.width, info.height};
     AdjustWindowRect(&rect, style, FALSE);
@@ -765,6 +785,16 @@ bool WindowManager::createWindow(const WindowCreateInfo& info)
     _impl->hwnd = hwnd;
     readClientSize(hwnd, _impl->width, _impl->height);
     _impl->resizable = info.resizable;
+    _impl->minWidth = std::max(0, info.minWidth);
+    _impl->minHeight = std::max(0, info.minHeight);
+    _impl->valid = true;
+    if (info.fullscreen) {
+        setFullscreen(true);
+        if (!_impl->fullscreen) {
+            destroyWindow();
+            return false;
+        }
+    }
 
     // Apply a touch-enable request made before the window existed.
     if (_impl->touchEnabled && !_impl->touchRegistered) {
@@ -866,6 +896,7 @@ void WindowManager::destroyWindow()
     }
     _impl->pendingHighSurrogate = 0;
     _impl->mouseLeaveTracking = false;
+    _impl->fullscreen = false;
 #endif
 
     _impl->valid = false;
@@ -955,6 +986,7 @@ void WindowManager::setSize(int width, int height)
         _impl->height = height;
     }
 #elif defined(_WIN32)
+    if (_impl->fullscreen) return;
     if (const HWND hwnd = _impl->hwnd) {
         RECT outer{}, client{};
         RECT target{0, 0, width, height};
@@ -1053,17 +1085,77 @@ void WindowManager::setFullscreen(bool enabled)
         SDL_SetWindowFullscreen(_impl->sdlWindow, enabled ? SDL_WINDOW_FULLSCREEN : 0);
     }
 #elif defined(_WIN32)
-    if (_impl->hwnd != nullptr) {
-        ShowWindow(_impl->hwnd, enabled ? SW_MAXIMIZE : SW_RESTORE);
+    const HWND hwnd = _impl->hwnd;
+    if (hwnd == nullptr || _impl->fullscreen == enabled) return;
+
+    constexpr UINT frameFlags = SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE
+        | SWP_FRAMECHANGED;
+    const auto style = static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE));
+    if (enabled) {
+        WINDOWPLACEMENT placement{};
+        placement.length = sizeof(placement);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (!GetWindowPlacement(hwnd, &placement)
+            || !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)
+            || !setNativeWindowStyle(hwnd,
+                (style & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE | WS_MINIMIZE)) | WS_POPUP)) {
+            return;
+        }
+        _impl->windowedPlacement = placement;
+        _impl->windowedStyle = style;
+        _impl->fullscreen = true;
+        const auto& rect = monitor.rcMonitor;
+        if (!SetWindowPos(hwnd, nullptr, rect.left, rect.top,
+                          rect.right - rect.left, rect.bottom - rect.top, frameFlags)
+            && _impl->hwnd == hwnd) {
+            _impl->fullscreen = false;
+            setNativeWindowStyle(hwnd, style);
+        }
+    } else {
+        const DWORD windowed = resizeStyle(_impl->windowedStyle, _impl->resizable);
+        const DWORD restoredStyle = (windowed & ~WS_VISIBLE) | (style & WS_VISIBLE);
+        if (!setNativeWindowStyle(hwnd, restoredStyle)) return;
+        auto placement = _impl->windowedPlacement;
+        if (!IsWindowVisible(hwnd)) placement.showCmd = SW_HIDE;
+        else if (placement.showCmd == SW_HIDE) placement.showCmd = SW_SHOWNORMAL;
+        _impl->fullscreen = false;
+        if (!SetWindowPlacement(hwnd, &placement)) {
+            _impl->fullscreen = true;
+            setNativeWindowStyle(hwnd, style);
+            return;
+        }
+        if (_impl->hwnd == hwnd) {
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, frameFlags | SWP_NOMOVE | SWP_NOSIZE);
+        }
     }
 #endif
 }
 
 void WindowManager::setResizable(bool resizable)
 {
-    if (_impl) {
-        _impl->resizable = resizable;
+    if (!_impl) return;
+    _impl->resizable = resizable;
+#if !defined(AY_DEVICE_USE_SDL2) && defined(_WIN32)
+    const HWND hwnd = _impl->hwnd;
+    if (hwnd == nullptr || _impl->fullscreen) return;
+
+    const auto style = static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE));
+    const DWORD updated = resizeStyle(style, resizable);
+    if (style == updated || !setNativeWindowStyle(hwnd, updated)) return;
+
+    constexpr UINT frameFlags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOOWNERZORDER
+        | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+    RECT client{};
+    if (IsIconic(hwnd) || IsZoomed(hwnd) || !GetClientRect(hwnd, &client)
+        || !AdjustWindowRectEx(&client, updated, GetMenu(hwnd) != nullptr,
+                               static_cast<DWORD>(GetWindowLongW(hwnd, GWL_EXSTYLE)))) {
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, frameFlags | SWP_NOSIZE);
+    } else {
+        SetWindowPos(hwnd, nullptr, 0, 0, client.right - client.left,
+                     client.bottom - client.top, frameFlags);
     }
+#endif
 }
 
 void WindowManager::setWindowCloseCallback(WindowCloseCallback callback)
@@ -1802,6 +1894,24 @@ void WindowManager::processPlatformEvent(unsigned msg, std::uintptr_t wParam, st
     switch (msg) {
     case WM_CLOSE:
         notifyClosed();
+        break;
+    case WM_GETMINMAXINFO:
+        if (lParam != 0 && _impl->hwnd != nullptr && !_impl->fullscreen) {
+            const HWND hwnd = _impl->hwnd;
+            RECT minimum{0, 0, _impl->minWidth, _impl->minHeight};
+            if (AdjustWindowRectEx(&minimum, GetWindowLongW(hwnd, GWL_STYLE),
+                                   GetMenu(hwnd) != nullptr, GetWindowLongW(hwnd, GWL_EXSTYLE))) {
+                auto& info = *reinterpret_cast<MINMAXINFO*>(lParam);
+                if (_impl->minWidth > 0) {
+                    info.ptMinTrackSize.x = std::max(info.ptMinTrackSize.x,
+                                                    minimum.right - minimum.left);
+                }
+                if (_impl->minHeight > 0) {
+                    info.ptMinTrackSize.y = std::max(info.ptMinTrackSize.y,
+                                                    minimum.bottom - minimum.top);
+                }
+            }
+        }
         break;
     case WM_SIZE:
         if (_impl->hwnd != nullptr) {

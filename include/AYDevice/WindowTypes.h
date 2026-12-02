@@ -22,8 +22,10 @@ struct WindowCreateInfo {
     std::string title = "AY Engine";
     int         width = 1280;
     int         height = 720;
+    /// Start in borderless monitor fullscreen on Win32.
     bool        fullscreen = false;
     bool        resizable = true;
+    /// Minimum windowed client size for native user resizing on Win32.
     int         minWidth = 320;
     int         minHeight = 240;
     bool        hidden = false;

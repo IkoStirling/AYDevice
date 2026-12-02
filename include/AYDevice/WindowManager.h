@@ -31,7 +31,9 @@ public:
 
     void setTitle(const char* title);
     void setSize(int width, int height);
+    /// Win32 toggles borderless monitor coverage and restores windowed placement.
     void setFullscreen(bool enabled);
+    /// Win32 updates the native resize frame and maximize box.
     void setResizable(bool resizable);
 
     void setWindowCloseCallback(WindowCloseCallback callback);

@@ -27,6 +27,77 @@ TEST_CASE(test_win32_composition_cursor_advances_on_utf8_boundaries) {
     CHECK(detail::win32CompositionCursor(text, 8) == 11);
     CHECK(detail::win32CompositionCursor({}, 4) == 0);
 }
+
+TEST_CASE(test_win32_primary_fullscreen_covers_monitor_and_restores_windowed_placement) {
+    WindowManager windows;
+    WindowCreateInfo info{};
+    info.width = 640;
+    info.height = 480;
+    info.hidden = true;
+    info.fullscreen = true;
+    CHECK(windows.createWindow(info));
+    const HWND hwnd = static_cast<HWND>(windows.getWindowHandle());
+    if (hwnd == nullptr) return;
+
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    CHECK(GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor));
+    const auto checkFullscreen = [&] {
+        const LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+        CHECK((style & WS_POPUP) != 0);
+        CHECK((style & WS_OVERLAPPEDWINDOW) == 0);
+        RECT windowRect{};
+        CHECK(GetWindowRect(hwnd, &windowRect));
+        CHECK(EqualRect(&windowRect, &monitor.rcMonitor));
+        CHECK(windows.getWidth() == monitor.rcMonitor.right - monitor.rcMonitor.left);
+        CHECK(windows.getHeight() == monitor.rcMonitor.bottom - monitor.rcMonitor.top);
+        CHECK(!IsWindowVisible(hwnd));
+    };
+    checkFullscreen();
+    windows.setSize(450, 300);
+    checkFullscreen();
+    windows.setResizable(false);
+    windows.setFullscreen(false);
+    CHECK((GetWindowLongW(hwnd, GWL_STYLE) & WS_CAPTION) != 0);
+    CHECK((GetWindowLongW(hwnd, GWL_STYLE) & WS_THICKFRAME) == 0);
+    CHECK(windows.getWidth() == info.width);
+    CHECK(windows.getHeight() == info.height);
+    CHECK(!IsWindowVisible(hwnd));
+    windows.setFullscreen(true);
+    checkFullscreen();
+}
+
+TEST_CASE(test_win32_resizable_and_minimum_client_size_change_native_frame) {
+    WindowManager windows;
+    WindowCreateInfo info{};
+    info.width = 780;
+    info.height = 560;
+    info.hidden = true;
+    info.minWidth = 600;
+    info.minHeight = 440;
+    CHECK(windows.createWindow(info));
+    const HWND hwnd = static_cast<HWND>(windows.getWindowHandle());
+    if (hwnd == nullptr) return;
+
+    const LONG resizeFlags = WS_THICKFRAME | WS_MAXIMIZEBOX;
+    CHECK((GetWindowLongW(hwnd, GWL_STYLE) & resizeFlags) == resizeFlags);
+    windows.setResizable(false);
+    CHECK((GetWindowLongW(hwnd, GWL_STYLE) & resizeFlags) == 0);
+    CHECK(windows.getWidth() == info.width);
+    CHECK(windows.getHeight() == info.height);
+    windows.setResizable(true);
+    const LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+    CHECK((style & resizeFlags) == resizeFlags);
+    CHECK(windows.getWidth() == info.width);
+    CHECK(windows.getHeight() == info.height);
+
+    RECT expected{0, 0, info.minWidth, info.minHeight};
+    CHECK(AdjustWindowRectEx(&expected, style, FALSE, GetWindowLongW(hwnd, GWL_EXSTYLE)));
+    MINMAXINFO bounds{};
+    SendMessageW(hwnd, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&bounds));
+    CHECK(bounds.ptMinTrackSize.x >= expected.right - expected.left);
+    CHECK(bounds.ptMinTrackSize.y >= expected.bottom - expected.top);
+}
 #endif
 
 TEST_CASE(test_window_manager_create_hidden) {
