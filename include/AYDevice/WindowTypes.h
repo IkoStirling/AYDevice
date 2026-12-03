@@ -101,7 +101,7 @@ struct TopLevelWindowCallbacks {
                        bool /*pressed*/)>         onMouseButton;
     std::function<void(float /*x*/, float /*y*/,
                        float /*deltaY*/)>         onMouseWheel;  // notches, +up
-    // KeyCode is ayt::device::KeyCode (same namespace as this header).
+    // Physical press and release edges. Opt in to automatic keydown via onKeyRepeat.
     std::function<void(KeyCode /*key*/, bool /*pressed*/)> onKey;
     // Committed text, UTF-8, surrogate pairs already combined.
     std::function<void(const char* /*utf8*/, int /*byteCount*/)> onChar;
@@ -112,6 +112,9 @@ struct TopLevelWindowCallbacks {
     // DefWindowProc). Used so promoted DockCard title bars can show
     // Move/Hand hints — Gallery's primary HWND does this itself.
     std::function<bool()> onSetCursor;
+
+    /// Called on automatic keydown for the owned window. onKey receives only edges.
+    std::function<void(KeyCode /*key*/)> onKeyRepeat;
 };
 
 using WindowCloseCallback = std::function<void()>;

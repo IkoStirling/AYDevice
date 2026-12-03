@@ -19,6 +19,7 @@
 #include "AYDevice/WindowManager.h"
 
 #include <string>
+#include <vector>
 
 #if defined(_WIN32)
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -53,6 +54,45 @@ void pumpMessages()
 TEST_SUITE(AYDevice_WindowManager_TopLevel)
 
 #if defined(_WIN32)
+
+TEST_CASE(test_win32_owned_window_repeats_are_separate_from_key_edges) {
+    WindowManager windows;
+    WindowCreateInfo primary{};
+    primary.hidden = true;
+    CHECK(windows.createWindow(primary));
+
+    TopLevelWindowDesc child{};
+    child.ownerHandle = windows.getWindowHandle();
+    child.visible = false;
+    void* handle = nullptr;
+    CHECK(windows.createTopLevelWindow(child, handle));
+    if (!handle) return;
+    const auto hwnd = static_cast<HWND>(handle);
+
+    std::vector<bool> edges;
+    std::vector<KeyCode> repeats;
+    TopLevelWindowCallbacks callbacks{};
+    callbacks.onKey = [&](KeyCode key, bool pressed) {
+        CHECK(key == KeyCode::Left);
+        edges.push_back(pressed);
+    };
+    callbacks.onKeyRepeat = [&](KeyCode key) { repeats.push_back(key); };
+    windows.setTopLevelCallbacks(handle, callbacks);
+
+    ::SendMessageW(hwnd, WM_KEYDOWN, VK_LEFT, 1);
+    ::SendMessageW(hwnd, WM_KEYDOWN, VK_LEFT, (1L << 30) | 1L);
+    ::SendMessageW(hwnd, WM_SYSKEYDOWN, VK_LEFT, (1L << 30) | 1L);
+    ::SendMessageW(hwnd, WM_KEYUP, VK_LEFT, (3UL << 30) | 1L);
+    CHECK(edges == (std::vector<bool>{true, false}));
+    CHECK(repeats == (std::vector<KeyCode>{KeyCode::Left, KeyCode::Left}));
+
+    callbacks.onKeyRepeat = {};
+    windows.setTopLevelCallbacks(handle, callbacks);
+    ::SendMessageW(hwnd, WM_KEYDOWN, VK_LEFT, (1L << 30) | 1L);
+    CHECK(edges.size() == 2);
+    CHECK(repeats.size() == 2);
+    windows.destroyTopLevelWindow(handle);
+}
 
 // -------------------------------------------------------------------------
 // 1. Create + destroy round-trip — verifies the new path returns a valid

@@ -18,6 +18,10 @@ and the save location; this does not measure hardware latency.
 - `createChildWindow()` — interim editor viewport child HWND (E2-interim path)
 - `DeviceManager` — owns `WindowManager`, `initialize` / `shutdown` / `pollEvents`
 
+Owned top-level windows receive physical key edges through
+`TopLevelWindowCallbacks::onKey`. Set `onKeyRepeat` to receive automatic Win32
+keydown messages for that window.
+
 ## Phase-2 (input)
 
 - `KeyboardDevice` / `MouseDevice` — per-frame edge detection (pressed / just-pressed / just-released), mouse delta + wheel

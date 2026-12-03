@@ -529,14 +529,15 @@ LRESULT CALLBACK TopLevelWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         return 0;
     }
     case WM_KEYDOWN:
-    case WM_SYSKEYDOWN:
-        if (cbs.onKey) {
-            const bool repeat = (lParam & (1 << 30)) != 0;  // bit 30 = previous key state
-            if (!repeat) {
-                cbs.onKey(translateVirtualKey(wParam, lParam), true);
-            }
+    case WM_SYSKEYDOWN: {
+        const bool repeat = (lParam & (1L << 30)) != 0;  // bit 30 = previous key state
+        if (repeat) {
+            if (cbs.onKeyRepeat) cbs.onKeyRepeat(translateVirtualKey(wParam, lParam));
+        } else if (cbs.onKey) {
+            cbs.onKey(translateVirtualKey(wParam, lParam), true);
         }
         return 0;
+    }
     case WM_KEYUP:
     case WM_SYSKEYUP:
         if (cbs.onKey) {
